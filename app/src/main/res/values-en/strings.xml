@@ -202,6 +202,7 @@
     <string name="error_email_in_use">There is already an account for this email.</string>
     <string name="error_weak_password">The password is too weak.</string>
     <string name="error_too_many">Too many attempts. Please wait a few minutes.</string>
+    <string name="error_storage">Saving did not work. Is there enough free space on your phone?</string>
     <string name="error_unknown">That did not work. Please try again.</string>
     <string name="notification_channel">Thoughts from your partner</string>
     <string name="notification_public">There is something new</string>

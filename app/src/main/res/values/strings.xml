@@ -202,6 +202,7 @@
     <string name="error_email_in_use">Zu dieser E-Mail gibt es schon ein Konto.</string>
     <string name="error_weak_password">Das Passwort ist zu einfach.</string>
     <string name="error_too_many">Zu viele Versuche. Bitte warte ein paar Minuten.</string>
+    <string name="error_storage">Speichern hat nicht geklappt. Ist auf dem Handy genug Platz frei?</string>
     <string name="error_unknown">Das hat leider nicht geklappt. Bitte versuch es noch einmal.</string>
     <string name="notification_channel">Gedanken von deinem Partner</string>
     <string name="notification_public">Es gibt etwas Neues</string>

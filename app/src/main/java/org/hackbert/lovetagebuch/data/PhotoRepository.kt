@@ -1,5 +1,6 @@
 package org.hackbert.lovetagebuch.data
 
+import android.database.SQLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -31,7 +32,14 @@ class PhotoRepository(
                 temp.outputStream().use { input.copyTo(it) }
             }
             if (copied == 0L || !temp.renameTo(target)) throw IOException("Bild nicht gespeichert")
-            Photo(id = id, fileName = target.name, createdAt = clock()).also { db.photos().save(it) }
+            val photo = Photo(id = id, fileName = target.name, createdAt = clock())
+            try {
+                db.photos().save(photo)
+            } catch (e: SQLException) {
+                target.delete()
+                throw e
+            }
+            photo
         } finally {
             temp.delete()
         }

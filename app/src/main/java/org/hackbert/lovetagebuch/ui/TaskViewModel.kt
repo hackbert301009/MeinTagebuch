@@ -1,6 +1,7 @@
 package org.hackbert.lovetagebuch.ui
 
 import android.app.Application
+import android.database.SQLException
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.channels.Channel
@@ -43,6 +44,8 @@ open class TaskViewModel(application: Application) : AndroidViewModel(applicatio
                 Outcome.Message(e.messageId)
             } catch (e: InviteException) {
                 Outcome.Message(e.messageId)
+            } catch (_: SQLException) {
+                Outcome.Message(R.string.error_storage)
             } finally {
                 busy.value = false
             }

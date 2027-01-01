@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Google sichert höchstens 25 MB je App. Mit Fotos wäre schnell gar nichts mehr gesichert,
-     deshalb nur Tagebuch und Einstellungen. Fotos sichert der Export in den Einstellungen. -->
+<!-- Android 8 kann nicht Ende-zu-Ende-verschlüsselt sichern. Dann lieber gar nicht in die Cloud.
+     Ab Android 9 gilt xml-v28/backup_rules.xml, ab Android 12 data_extraction_rules.xml. -->
 <full-backup-content>
-    <include domain="database" path="lovetagebuch.db"/>
-    <include domain="database" path="lovetagebuch.db-wal"/>
-    <include domain="sharedpref" path="app_prefs.xml"/>
+    <exclude domain="root" path="."/>
+    <exclude domain="file" path="."/>
+    <exclude domain="database" path="."/>
+    <exclude domain="sharedpref" path="."/>
+    <exclude domain="external" path="."/>
 </full-backup-content>

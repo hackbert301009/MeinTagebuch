@@ -1,5 +1,6 @@
 package org.hackbert.lovetagebuch.sync
 
+import android.database.SQLException
 import android.util.Log
 import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineScope
@@ -66,18 +67,19 @@ class SyncEngine(
             return@coroutineScope
         }
         launch {
-            remote.observeCouple(spaceId).resilient().collectLatest { couple ->
+            // Abgelehnt kann heißen, dass es das Paar nicht mehr gibt. Das klärt ein voller Abgleich.
+            remote.observeCouple(spaceId).resilient { syncOnce() }.collectLatest { couple ->
                 retrying { mutex.withLock { applyCouple(spaceId, couple) } }
             }
         }
         if (status != SpaceStatus.ACTIVE) return@coroutineScope
         launch {
             remote.observeEntries(spaceId, space.entryCursor.withOverlap()).resilient()
-                .collect { applyEntries(spaceId, it) }
+                .collect { retrying { applyEntries(spaceId, it) } }
         }
         launch {
             remote.observeThoughts(spaceId, space.thoughtCursor.withOverlap()).resilient()
-                .collect { applyThoughts(spaceId, it) }
+                .collect { retrying { applyThoughts(spaceId, it) } }
         }
         launch {
             combine(
@@ -102,7 +104,7 @@ class SyncEngine(
             finishEnding(space)
             return@withLock 0
         }
-        applyCouple(space.id, remote.readCouple(space.id))
+        applyCouple(space.id, readCouple(space) ?: return@withLock 0)
         val now = db.spaces().get(space.id) ?: return@withLock 0
         if (now.status != SpaceStatus.ACTIVE) return@withLock 0
         push(now.id)
@@ -114,18 +116,24 @@ class SyncEngine(
         val space = db.spaces().current() ?: return@withLock
         if (space.myUid != remote.uid) {
             // Das Konto von damals gibt es hier nicht mehr. Auf dem Server können wir nichts beenden.
-            closeLocally(space.id)
+            forget(space)
             return@withLock
         }
         when (space.status) {
             SpaceStatus.PENDING -> {
+                val couple = readCouple(space) ?: return@withLock
+                if (couple.b != null) {
+                    applyCouple(space.id, couple)
+                    throw InviteException(InviteProblem.ALREADY_CONNECTED)
+                }
                 remote.withdrawInvite(space.id, space.inviteCode)
                 db.spaces().delete(space.id)
             }
 
             SpaceStatus.ACTIVE -> {
                 // Der Partner könnte schneller gewesen sein, dann ist das Ende schon eingetragen.
-                if (!remote.readCouple(space.id).ended) {
+                val couple = readCouple(space) ?: return@withLock
+                if (!couple.ended) {
                     push(space.id)
                     remote.endCouple(space.id)
                 }
@@ -143,18 +151,47 @@ class SyncEngine(
      */
     suspend fun deleteAccount(password: String?) {
         if (password != null) remote.confirmPassword(password)
-        val space = db.spaces().current()
         mutex.withLock {
-            if (space != null && space.myUid == remote.uid && space.status != SpaceStatus.PENDING) {
-                if (space.status == SpaceStatus.ACTIVE) {
-                    if (!remote.readCouple(space.id).ended) remote.endCouple(space.id)
-                    beginEnding(space.id)
-                }
-                remote.eraseMyContent(space.id)
+            val uid = remote.uid
+            db.spaces().current()?.takeIf { it.myUid == uid && it.status != SpaceStatus.ENDING }?.let { space ->
+                readCouple(space)?.let { applyCouple(space.id, it) }
             }
+            db.spaces().current()?.takeIf { it.myUid == uid && it.status == SpaceStatus.ACTIVE }?.let { space ->
+                remote.endCouple(space.id)
+                beginEnding(space.id)
+            }
+            // Auch frühere Verbindungen: Dort liegt noch etwas, bis der andere die App wieder öffnet.
+            db.spaces().all()
+                .filter { it.myUid == uid && (it.status == SpaceStatus.ENDING || it.status == SpaceStatus.ENDED) }
+                .forEach { eraseIfPresent(it.id) }
         }
         disconnect()
         remote.deleteLogin()
+    }
+
+    private suspend fun eraseIfPresent(spaceId: String) {
+        try {
+            remote.eraseMyContent(spaceId)
+        } catch (e: RemoteException) {
+            // Abgelehnt: Das Paar ist schon vollständig gelöscht.
+            if (e.error != RemoteError.DENIED) throw e
+        }
+    }
+
+    /**
+     * Null heißt: Der Server kennt die Verbindung nicht mehr, zum Beispiel weil sie auf einem zweiten
+     * Handy beendet wurde. Dann ist sie hier auch zu Ende, die Einträge bleiben.
+     */
+    private suspend fun readCouple(space: Space): RemoteCouple? = try {
+        remote.readCouple(space.id)
+    } catch (e: RemoteException) {
+        if (e.error != RemoteError.DENIED || remote.myCoupleId() == space.id) throw e
+        forget(space)
+        null
+    }
+
+    private suspend fun forget(space: Space) {
+        if (space.status == SpaceStatus.PENDING) db.spaces().delete(space.id) else closeLocally(space.id)
     }
 
     private suspend fun applyCouple(spaceId: String, couple: RemoteCouple) {
@@ -277,9 +314,16 @@ class SyncEngine(
     private fun Long.withOverlap() = (this - CURSOR_OVERLAP).coerceAtLeast(0)
 
     /** Bricht ein Beobachter ab, versucht er es mit wachsendem Abstand erneut. */
-    private fun <T> Flow<T>.resilient(): Flow<T> = retryWhen { cause, attempt ->
+    private fun <T> Flow<T>.resilient(onDenied: suspend () -> Unit = {}): Flow<T> = retryWhen { cause, attempt ->
         if (cause !is RemoteException) return@retryWhen false
         Log.w(TAG, "Verbindung unterbrochen: ${cause.error}")
+        if (cause.error == RemoteError.DENIED) {
+            try {
+                onDenied()
+            } catch (e: RemoteException) {
+                Log.w(TAG, "Auch der Abgleich scheitert: ${e.error}")
+            }
+        }
         delay(backoff(attempt))
         true
     }
@@ -291,8 +335,11 @@ class SyncEngine(
                 return block()
             } catch (e: RemoteException) {
                 Log.w(TAG, "Abgleich fehlgeschlagen: ${e.error}")
-                delay(backoff(attempt++))
+            } catch (e: SQLException) {
+                // Meist ist der Speicher voll. Später noch einmal, statt abzustürzen.
+                Log.w(TAG, "Datenbank nicht beschreibbar", e)
             }
+            delay(backoff(attempt++))
         }
     }
 

@@ -9,6 +9,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -33,8 +34,10 @@ class BackupManager(
 
     private val mutex = Mutex()
 
-    suspend fun export(output: OutputStream): Summary = withContext(Dispatchers.IO) {
+    /** Auch das Öffnen kann dauern, etwa wenn die Datei in der Cloud liegt. */
+    suspend fun export(open: () -> OutputStream?): Summary = withContext(Dispatchers.IO) {
         mutex.withLock {
+            val output = open() ?: throw FileNotFoundException()
             val content = db.withTransaction {
                 Content(db.spaces().all(), db.diary().all(), db.thoughts().all(), db.photos().all())
             }
@@ -54,8 +57,9 @@ class BackupManager(
     }
 
     /** @return wie viel neu dazugekommen ist */
-    suspend fun import(input: InputStream, workFolder: File): Summary = withContext(Dispatchers.IO) {
+    suspend fun import(workFolder: File, open: () -> InputStream?): Summary = withContext(Dispatchers.IO) {
         mutex.withLock {
+            val input = open() ?: throw FileNotFoundException()
             val temp = File(workFolder, "import").apply { deleteRecursively(); mkdirs() }
             try {
                 restore(unpack(input, temp), temp)
@@ -99,8 +103,12 @@ class BackupManager(
         val content = Content.fromJson(root)
         val added = mutableListOf<File>()
         try {
-            val known = db.photos().all().map { it.id }.toSet()
-            val newPhotos = content.photos.filter { it.id !in known && File(temp, it.id).isFile }
+            // Nach einer Google-Sicherung stehen Fotos in der Datenbank, deren Dateien fehlen.
+            val known = db.photos().all().associateBy { it.id }
+            val newPhotos = content.photos
+                .filter { File(temp, it.id).isFile }
+                .filter { photo -> known[photo.id]?.let { !photos.file(it).isFile } ?: true }
+                .map { known[it.id] ?: it }
             photos.folder.mkdirs()
             for (photo in newPhotos) {
                 val target = photos.file(photo)

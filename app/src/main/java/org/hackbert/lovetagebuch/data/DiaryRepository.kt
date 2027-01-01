@@ -25,10 +25,13 @@ class DiaryRepository(
         ).also { diary.save(it) }
     }
 
-    /** Ein privater Eintrag kann geteilt werden. Umgekehrt nicht: Der Partner hat ihn dann schon gelesen. */
-    suspend fun update(id: String, text: String, share: Boolean = false) = db.withTransaction {
-        val old = diary.get(id) ?: return@withTransaction
-        if (!old.isMine || old.deleted) return@withTransaction
+    /**
+     * Ein privater Eintrag kann geteilt werden. Umgekehrt nicht: Der Partner hat ihn dann schon gelesen.
+     * @return false, wenn es den eigenen Eintrag nicht mehr gibt
+     */
+    suspend fun update(id: String, text: String, share: Boolean = false): Boolean = db.withTransaction {
+        val old = diary.get(id) ?: return@withTransaction false
+        if (!old.isMine || old.deleted) return@withTransaction false
         val active = activeSpaceId()
         val spaceId = if (share && old.spaceId == PRIVATE_SPACE) active ?: PRIVATE_SPACE else old.spaceId
         diary.save(
@@ -39,6 +42,7 @@ class DiaryRepository(
                 syncState = stateFor(spaceId, active)
             )
         )
+        true
     }
 
     /** Gibt den alten Stand zurück, damit sich das Löschen rückgängig machen lässt. */

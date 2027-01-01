@@ -133,7 +133,7 @@ class FakeRemote(private val server: FakeServer) : Remote {
     }
 
     override suspend fun withdrawInvite(coupleId: String, code: String?) {
-        if (couple(coupleId).members.b != null) fail(RemoteError.DENIED)
+        if (coupleId in server.couples.value && couple(coupleId).members.b != null) fail(RemoteError.DENIED)
         server.couples.update { it - coupleId }
         server.invites.update { it - code.orEmpty() }
         server.users.update { it - me() }

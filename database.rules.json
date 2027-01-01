@@ -17,7 +17,8 @@
         // Nur wer den Code kennt, kann ihn lesen. Auflisten ist nicht möglich.
         ".read": "auth != null",
         // Anlegen: nur für ein eigenes Paar ohne zweite Person. Löschen: wer eingeladen hat oder gerade beitritt.
-        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('creator').val() === auth.uid && newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/a/uid').val() === auth.uid && !newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/b').exists()) || (data.exists() && !newData.exists() && (data.child('creator').val() === auth.uid || newData.parent().parent().child('couples').child(data.child('coupleId').val()).child('members/b/uid').val() === auth.uid)))",
+        // Was es nicht gibt, darf jeder „löschen“: So klappt die Wiederholung nach einer verlorenen Antwort.
+        ".write": "auth != null && ((!data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('creator').val() === auth.uid && newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/a/uid').val() === auth.uid && !newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/b').exists()) || (data.exists() && !newData.exists() && (data.child('creator').val() === auth.uid || newData.parent().parent().child('couples').child(data.child('coupleId').val()).child('members/b/uid').val() === auth.uid)))",
         ".validate": "$code.matches(/^[a-z0-9]{32}$/) && newData.hasChildren(['coupleId', 'creator', 'creatorName', 'createdAt'])",
         "coupleId": { ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9-]{20,64}$/)" },
         "creator": { ".validate": "newData.val() === auth.uid" },
@@ -31,7 +32,7 @@
       "$couple": {
         ".read": "auth != null && (data.child('members/a/uid').val() === auth.uid || data.child('members/b/uid').val() === auth.uid)",
         // Als Ganzes löschen: eine Einladung, die niemand angenommen hat, oder ein beendetes Paar, das der andere schon verlassen hat.
-        ".write": "auth != null && data.exists() && !newData.exists() && ((data.child('members/a/uid').val() === auth.uid && (!data.child('members/b').exists() || (data.child('ended').exists() && data.child('members/b/left').val() === true))) || (data.child('members/b/uid').val() === auth.uid && data.child('ended').exists() && data.child('members/a/left').val() === true))",
+        ".write": "auth != null && !newData.exists() && (!data.exists() || (data.child('members/a/uid').val() === auth.uid && (!data.child('members/b').exists() || (data.child('ended').exists() && data.child('members/b/left').val() === true))) || (data.child('members/b/uid').val() === auth.uid && data.child('ended').exists() && data.child('members/a/left').val() === true))",
 
         "members": {
           "a": {

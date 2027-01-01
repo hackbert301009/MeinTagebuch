@@ -15,13 +15,14 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.app
 import org.hackbert.lovetagebuch.data.InvalidBackupException
-import java.io.FileNotFoundException
+import org.hackbert.lovetagebuch.data.SpaceStatus
 import java.io.IOException
 import java.time.LocalDate
 
@@ -29,8 +30,7 @@ class SettingsViewModel(application: Application) : TaskViewModel(application) {
 
     fun export(target: Uri) = run {
         try {
-            val output = app.contentResolver.openOutputStream(target, "wt") ?: throw FileNotFoundException()
-            val summary = app.backup.export(output)
+            val summary = app.backup.export { app.contentResolver.openOutputStream(target, "wt") }
             Outcome.Exported(summary.entries, summary.photos)
         } catch (_: IOException) {
             discard(target)
@@ -42,8 +42,9 @@ class SettingsViewModel(application: Application) : TaskViewModel(application) {
 
     fun import(source: Uri) = run {
         try {
-            val input = app.contentResolver.openInputStream(source) ?: throw FileNotFoundException()
-            val summary = app.backup.import(input, app.cacheDir)
+            // Sonst sähen geteilte Einträge, die noch gar nicht geladen sind, wie gelöschte aus.
+            if (app.couples.currentSpace()?.status == SpaceStatus.ACTIVE) app.sync.syncOnce()
+            val summary = app.backup.import(app.cacheDir) { app.contentResolver.openInputStream(source) }
             if (summary.entries + summary.photos == 0) Outcome.Message(R.string.backup_nothing)
             else Outcome.Imported(summary.entries, summary.photos)
         } catch (_: InvalidBackupException) {
@@ -108,6 +109,8 @@ class SettingsActivity : BaseActivity() {
 
     private fun setUpLanguage() {
         val group: RadioGroup = findViewById(R.id.languageRadioGroup)
+        // Sonst stellt Android nach einem Sprachwechsel in den Systemeinstellungen die alte Auswahl wieder her.
+        group.children.forEach { it.isSaveEnabled = false }
         val english = resources.configuration.locales[0].language == "en"
         group.check(if (english) R.id.radioEnglish else R.id.radioGerman)
         group.setOnCheckedChangeListener { _, checked ->

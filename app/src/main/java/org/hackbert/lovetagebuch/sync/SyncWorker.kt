@@ -1,6 +1,7 @@
 package org.hackbert.lovetagebuch.sync
 
 import android.content.Context
+import android.database.SQLException
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -33,6 +34,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         } catch (e: RemoteException) {
             // Eine Ablehnung wird durch Wiederholen nicht besser, der nächste regelmäßige Lauf genügt.
             if (e.error == RemoteError.DENIED || runAttemptCount >= 5) Result.failure() else Result.retry()
+        } catch (_: SQLException) {
+            Result.retry()
         }
     }
 

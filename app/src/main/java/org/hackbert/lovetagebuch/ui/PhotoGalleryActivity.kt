@@ -1,5 +1,6 @@
 package org.hackbert.lovetagebuch.ui
 
+import android.database.SQLException
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -54,6 +55,8 @@ class PhotoGalleryActivity : BaseActivity() {
             } catch (_: IOException) {
                 null
             } catch (_: SecurityException) {
+                null
+            } catch (_: SQLException) {
                 null
             }
         }

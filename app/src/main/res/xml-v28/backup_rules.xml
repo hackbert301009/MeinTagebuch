@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 bis 11. Google sichert höchstens 25 MB je App. Mit Fotos wäre schnell gar nichts mehr
+     gesichert, deshalb nur Tagebuch und Einstellungen, und nur Ende-zu-Ende-verschlüsselt.
+     Fotos sichert der Export in den Einstellungen. -->
+<full-backup-content>
+    <include domain="database" path="lovetagebuch.db" requireFlags="clientSideEncryption"/>
+    <include domain="database" path="lovetagebuch.db-wal" requireFlags="clientSideEncryption"/>
+    <include domain="sharedpref" path="app_prefs.xml" requireFlags="clientSideEncryption"/>
+</full-backup-content>

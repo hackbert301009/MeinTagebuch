@@ -40,8 +40,8 @@ class BackupManagerTest {
         )
         val diary = DiaryRepository(db)
         val backup = BackupManager(db, photos, preferences)
-        suspend fun export() = ByteArrayOutputStream().also { backup.export(it) }.toByteArray()
-        suspend fun import(bytes: ByteArray) = backup.import(bytes.inputStream(), File(folder, "cache"))
+        suspend fun export() = ByteArrayOutputStream().also { bytes -> backup.export { bytes } }.toByteArray()
+        suspend fun import(bytes: ByteArray) = backup.import(File(folder, "cache")) { bytes.inputStream() }
     }
 
     private val couple = Space("paar", SpaceStatus.ACTIVE, "ich", "du", "Tom", createdAt = 1)
@@ -87,6 +87,20 @@ class BackupManagerTest {
         assertEquals(BackupManager.Summary(0, 0), device.import(file))
         assertEquals(3, device.diary.items.first().size)
         assertEquals(1, device.db.thoughts().all().size)
+    }
+
+    @Test
+    fun fehlendeBilddateienKommenZurueck() = runApp {
+        // So sieht es nach einer Google-Sicherung aus: Datenbank da, Bilder nicht.
+        val device = Device("alt")
+        val file = device.fill()
+        val photo = device.photos.photos.first().single()
+        device.photos.describe(photo.id, "neuer Text")
+        device.photos.file(photo).delete()
+        assertEquals(BackupManager.Summary(0, 1), device.import(file))
+        val restored = device.photos.photos.first().single()
+        assertEquals("neuer Text", restored.description)
+        assertArrayEquals(byteArrayOf(1, 2, 3), device.photos.file(restored).readBytes())
     }
 
     @Test

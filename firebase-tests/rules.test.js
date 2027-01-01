@@ -206,3 +206,15 @@ test('ein verbundenes Paar kann niemand einfach löschen', async () => {
   await assertFails(set(ref(anna, `couples/${PAIR}/members/b/name`), 'x'));
   await assertSucceeds(set(ref(anna, `couples/${PAIR}/members/a/name`), 'Anna'));
 });
+
+test('Löschen lässt sich gefahrlos wiederholen', async () => {
+  const withdraw = () => update(ref(anna), {
+    [`inviteCodes/${CODE}`]: null, [`couples/${PAIR}`]: null, 'users/anna/coupleId': null,
+  });
+  await invite(anna, 'anna');
+  await assertSucceeds(withdraw());
+  await assertSucceeds(withdraw());
+  await connect();
+  await assertFails(withdraw());
+  await assertFails(set(ref(carl, `couples/${PAIR}`), null));
+});

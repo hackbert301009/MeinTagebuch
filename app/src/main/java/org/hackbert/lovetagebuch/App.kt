@@ -2,11 +2,16 @@ package org.hackbert.lovetagebuch
 
 import android.app.Application
 import android.content.Context
+import android.database.SQLException
+import android.util.Log
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,7 +36,13 @@ import java.io.File
 open class App : Application() {
 
     /** Für Arbeit, die das Schließen eines Bildschirms überleben soll, zum Beispiel Speichern. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error ->
+        // Ein voller Speicher soll die App nicht beenden. Der Entwurf bleibt dann erhalten.
+        if (error !is SQLException) throw error
+        Log.w("App", "Datenbank nicht beschreibbar", error)
+        val context = ContextCompat.getContextForLanguage(this)
+        Toast.makeText(this, context.getString(R.string.error_storage), Toast.LENGTH_LONG).show()
+    })
 
     open val db: AppDatabase by lazy { AppDatabase.open(this) }
     open val remote: Remote by lazy { FirebaseRemote(FirebaseAuth.getInstance(), FirebaseDatabase.getInstance()) }

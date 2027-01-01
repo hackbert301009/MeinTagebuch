@@ -68,19 +68,23 @@ class EntryDialogFragment : DialogFragment() {
                 dismissAllowingStateLoss()
                 return@launch
             }
+            val draft = app.preferences.draft(draftKey)
             if (isNew) {
                 // Ein angefangener Text geht vor, auch wenn die App zwischendurch beendet wurde.
-                input.setText(app.preferences.draft(draftKey) ?: entry?.text.orEmpty())
+                input.setText(draft ?: entry?.text.orEmpty())
                 input.setSelection(input.length())
             }
-            input.doAfterTextChanged { app.preferences.saveDraft(draftKey, it.toString()) }
-
             val space = app.couples.currentSpace()?.takeIf { it.status == SpaceStatus.ACTIVE }
             if (space != null && (entry == null || entry.spaceId == PRIVATE_SPACE)) {
                 share.text = getString(R.string.entry_share, space.partnerName)
                 share.isVisible = true
-                if (isNew) share.isChecked = entry == null
+                if (isNew) {
+                    share.isChecked = if (draft == null) entry == null else app.preferences.isDraftShared(draftKey)
+                }
             }
+            val save = { app.preferences.saveDraft(draftKey, input.text.toString(), share.isVisible && share.isChecked) }
+            input.doAfterTextChanged { save() }
+            share.setOnCheckedChangeListener { _, _ -> save() }
         }
     }
 
@@ -104,7 +108,9 @@ class EntryDialogFragment : DialogFragment() {
         val shared = share.isVisible && share.isChecked
         // Der Entwurf verschwindet erst, wenn der Eintrag sicher in der Datenbank steht.
         app.scope.launch {
-            if (id == null) app.diary.create(text, shared) else app.diary.update(id, text, shared)
+            // Auf einem zweiten Handy gelöscht, während hier jemand schreibt? Dann bleibt der Text privat erhalten.
+            if (id == null) app.diary.create(text, shared)
+            else if (!app.diary.update(id, text, shared)) app.diary.create(text, shared = false)
             app.preferences.clearDraft(key)
         }
         dismiss()

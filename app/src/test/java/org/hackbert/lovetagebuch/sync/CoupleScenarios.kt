@@ -5,11 +5,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.hackbert.lovetagebuch.data.DiaryRepository
 import org.hackbert.lovetagebuch.data.PRIVATE_SPACE
+import org.hackbert.lovetagebuch.data.Space
 import org.hackbert.lovetagebuch.data.SpaceStatus
 import org.hackbert.lovetagebuch.data.SyncState
 import org.hackbert.lovetagebuch.data.ThoughtRepository
@@ -386,6 +388,108 @@ abstract class CoupleScenarios {
         expectProblem(InviteProblem.ALREADY_CONNECTED) { tom.couples.lookUp(code) }
         assertTrue(tom.isConnected())
         assertNotNull(tom.couples.currentSpace()!!.partnerUid)
-        delay(1)
+    }
+
+    @Test
+    fun verloreneAntwortBeimEinladenBlockiertNichts() = runApp {
+        val lena = phone()
+        val tom = phone()
+        lena.couples.invite("Lena")
+        val open = lena.couples.currentSpace()!!
+        // Der Server hat den Code getauscht, Lenas Handy kennt aber noch den alten.
+        lena.remote.createInvite(open.id, CoupleRepository.newCode(), open.inviteCode, "Lena")
+        val code = CoupleRepository.findCode(lena.couples.invite("Lena"))!!
+        tom.couples.accept(tom.couples.lookUp(code), "Tom")
+        lena.sync.syncOnce()
+        assertTrue(lena.isConnected())
+    }
+
+    @Test
+    fun verloreneAntwortBeimZurueckziehenBlockiertNichts() = runApp {
+        val lena = phone()
+        repeat(2) { round ->
+            lena.couples.invite("Lena")
+            val open = lena.couples.currentSpace()!!
+            lena.remote.withdrawInvite(open.id, open.inviteCode)
+            if (round == 0) lena.sync.disconnect() else lena.sync.syncOnce()
+            assertNull(lena.status())
+        }
+        connect(lena, phone())
+    }
+
+    @Test
+    fun zurueckziehenNachdemDerPartnerSchonDaIst() = runApp {
+        val lena = phone()
+        val tom = phone()
+        val code = CoupleRepository.findCode(lena.couples.invite("Lena"))!!
+        tom.couples.accept(tom.couples.lookUp(code), "Tom")
+        expectProblem(InviteProblem.ALREADY_CONNECTED) { lena.sync.disconnect() }
+        assertTrue(lena.isConnected())
+    }
+
+    @Test
+    fun aufEinemZweitenHandyBeendet() = runApp {
+        val lena = phone()
+        val second = phone()
+        val third = phone()
+        val tom = phone()
+        connect(lena, tom)
+        val email = "lena-${System.nanoTime()}@example.com"
+        lena.remote.secureAccount(email, "sehr-geheim")
+        lena.diary.create("bleibt", shared = true)
+        lena.sync.syncOnce()
+        for (other in listOf(second, third)) {
+            other.couples.signInAndRestore(email, "sehr-geheim")
+            other.sync.syncOnce()
+        }
+        lena.sync.disconnect()
+        tom.sync.syncOnce()
+
+        // Das Paar gibt es auf dem Server nicht mehr. Im Hintergrund und bei offener App fällt das auf.
+        second.sync.syncOnce()
+        assertNull(second.status())
+        third.open()
+        eventually("auch bei offener App") { third.status() == null }
+        assertEquals(listOf("bleibt"), second.texts())
+        assertEquals(listOf("bleibt"), third.texts())
+        connect(second, tom)
+    }
+
+    @Test
+    fun kontoLoeschenErreichtAuchFruehereVerbindungen() = runApp {
+        val lena = phone()
+        val tom = phone()
+        connect(lena, tom)
+        lena.diary.create("weg damit", shared = true)
+        lena.thoughts.think()
+        lena.sync.syncOnce()
+        val coupleId = lena.couples.currentSpace()!!.id
+        lena.sync.disconnect()
+        assertEquals(1, tom.remote.readEntries(coupleId, 0).size)
+        lena.sync.deleteAccount(null)
+        assertEquals(0, tom.remote.readEntries(coupleId, 0).size)
+        assertEquals(0, tom.remote.readThoughts(coupleId, 0).size)
+        assertNull(lena.remote.uid)
+    }
+
+    @Test
+    fun altesKontoBlockiertKeinenNeuanfang() = runApp {
+        val lena = phone()
+        lena.db.spaces().save(Space("altes-paar-0000-0000-0001", SpaceStatus.ENDING, "verlorenes-konto", createdAt = 1))
+        connect(lena, phone())
+    }
+
+    @Test
+    fun einladenUndAnnehmenGleichzeitigErgibtEineVerbindung() = runApp {
+        val lena = phone()
+        val tom = phone()
+        val invite = tom.couples.lookUp(CoupleRepository.findCode(lena.couples.invite("Lena"))!!)
+        listOf(
+            async { runCatching { tom.couples.invite("Tom") } },
+            async { tom.couples.accept(invite, "Tom") }
+        ).awaitAll()
+        assertEquals(1, tom.db.spaces().all().count { it.status != SpaceStatus.ENDED })
+        assertEquals(invite.coupleId, tom.couples.currentSpace()!!.id)
+        assertEquals(invite.coupleId, tom.remote.myCoupleId())
     }
 }

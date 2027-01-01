@@ -241,6 +241,45 @@ class ScreensTest {
         }
     }
 
+    @Test
+    fun privaterEntwurfBleibtPrivat() {
+        connect()
+        on<DiaryListActivity> { _, activity ->
+            fun open(): Pair<android.app.Dialog, android.widget.CompoundButton> {
+                activity.tap(R.id.addDiaryButton)
+                val form = waitForDialog("Mit Tom teilen")
+                return form to form.findViewById(R.id.shareSwitch)
+            }
+            open().let { (form, share) ->
+                assertTrue(share.isChecked)
+                share.isChecked = false
+                form.findViewById<EditText>(R.id.entryEditText).append("geheim")
+                form.tap("Abbrechen")
+            }
+            waitFor("zu") { dialog == null }
+            open().let { (form, share) ->
+                assertEquals("geheim", form.findViewById<EditText>(R.id.entryEditText).text.toString())
+                assertFalse("Der Entwurf war privat", share.isChecked)
+                form.tap("Speichern")
+            }
+            waitFor("gespeichert") { entries().singleOrNull()?.isPrivate == true }
+        }
+    }
+
+    @Test
+    fun anderswoGeloeschterEintragVerliertDenTextNicht() {
+        val id = runBlocking { app.diary.create("alt", shared = false).id }
+        on<DiaryListActivity> { _, activity ->
+            EntryDialogFragment.show(activity, id)
+            val form = waitForDialog("Eintrag bearbeiten")
+            waitFor("Text") { form.findViewById<EditText>(R.id.entryEditText).text.toString() == "alt" }
+            form.findViewById<EditText>(R.id.entryEditText).append(" und viel Neues")
+            runBlocking { app.db.diary().delete(id) }
+            form.tap("Speichern")
+            waitFor("erhalten") { entries().map { it.entry.text } == listOf("alt und viel Neues") }
+        }
+    }
+
     // --- Partner ---
 
     @Test

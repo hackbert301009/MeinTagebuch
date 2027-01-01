@@ -1,6 +1,8 @@
 package org.hackbert.lovetagebuch.sync
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.hackbert.lovetagebuch.data.AppDatabase
 import org.hackbert.lovetagebuch.data.Space
 import org.hackbert.lovetagebuch.data.SpaceStatus
@@ -22,12 +24,15 @@ class CoupleRepository(
     private val sync: SyncEngine,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
+    /** Einladen und Annehmen gleichzeitig ergäbe zwei offene Verbindungen. */
+    private val mutex = Mutex()
+
     val current: Flow<Space?> = db.spaces().observeCurrent()
 
     suspend fun currentSpace(): Space? = db.spaces().current()
 
     /** Erzeugt einen Link, der 24 Stunden gilt. Ein früherer, noch offener Link wird ungültig. */
-    suspend fun invite(myName: String): String {
+    suspend fun invite(myName: String): String = mutex.withLock {
         val uid = remote.signInQuietly()
         checkNotConnected(uid)
         val open = db.spaces().current()
@@ -39,25 +44,22 @@ class CoupleRepository(
         val space = (reusable ?: Space(UUID.randomUUID().toString(), SpaceStatus.PENDING, uid, createdAt = clock()))
         remote.createInvite(space.id, code, space.inviteCode, myName)
         db.spaces().save(space.copy(inviteCode = code))
-        return linkFor(code)
+        linkFor(code)
     }
 
-    suspend fun lookUp(code: String): RemoteInvite {
+    suspend fun lookUp(code: String): RemoteInvite = mutex.withLock {
         val uid = remote.signInQuietly()
         checkNotConnected(uid)
         val invite = remote.readInvite(code) ?: throw InviteException(InviteProblem.UNKNOWN_OR_EXPIRED)
         if (invite.creatorUid == uid) throw InviteException(InviteProblem.OWN_INVITE)
-        return invite
+        invite
     }
 
-    suspend fun accept(invite: RemoteInvite, myName: String) {
+    suspend fun accept(invite: RemoteInvite, myName: String) = mutex.withLock {
         val uid = remote.signInQuietly()
         checkNotConnected(uid)
         // Wer selbst noch eine Einladung offen hat, zieht sie mit dem Annehmen zurück.
-        db.spaces().current()?.let { open ->
-            if (open.myUid == uid) remote.withdrawInvite(open.id, open.inviteCode)
-            db.spaces().delete(open.id)
-        }
+        if (db.spaces().current() != null) sync.disconnect()
         remote.acceptInvite(invite, myName)
         db.spaces().save(
             Space(
@@ -72,13 +74,13 @@ class CoupleRepository(
     }
 
     /** Anmelden auf einem neuen Handy: Die Einträge holt danach der Abgleich. */
-    suspend fun signInAndRestore(email: String, password: String): Boolean {
+    suspend fun signInAndRestore(email: String, password: String): Boolean = mutex.withLock {
         val previous = db.spaces().current()
         if (previous != null && previous.myUid == remote.uid && previous.status != SpaceStatus.PENDING) {
             throw InviteException(InviteProblem.ALREADY_CONNECTED)
         }
         val uid = remote.signIn(email, password)
-        return reconnect(uid).also { sync.restart() }
+        reconnect(uid).also { sync.restart() }
     }
 
     /**
@@ -110,8 +112,15 @@ class CoupleRepository(
     }
 
     private suspend fun checkNotConnected(uid: String) {
-        // Eine beendete Verbindung wartet vielleicht noch auf die Abmeldung beim Server.
-        if (db.spaces().current()?.status == SpaceStatus.ENDING) sync.syncOnce()
+        db.spaces().current()?.let { old ->
+            if (old.myUid == uid) {
+                // Erst klären, was sich auf dem Server getan hat: Die Einladung kann angenommen sein,
+                // eine beendete Verbindung wartet vielleicht noch auf die Abmeldung.
+                if (old.status != SpaceStatus.ACTIVE) sync.syncOnce()
+            } else if (old.status == SpaceStatus.ENDING) {
+                db.detach(old.id, SpaceStatus.ENDED)
+            }
+        }
         val open = db.spaces().current()
         val connected = if (open == null) reconnect(uid) else open.status != SpaceStatus.PENDING
         if (connected) {

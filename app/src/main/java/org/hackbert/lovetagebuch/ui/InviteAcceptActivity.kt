@@ -3,6 +3,7 @@ package org.hackbert.lovetagebuch.ui
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
 import android.os.Bundle
 import android.view.View
 import android.widget.EditText
@@ -70,6 +71,8 @@ class InviteViewModel(application: Application) : AndroidViewModel(application) 
                 state.value = State.Failed(e.messageId)
             } catch (e: InviteException) {
                 state.value = State.Failed(e.messageId)
+            } catch (_: SQLException) {
+                state.value = State.Failed(R.string.error_storage)
             }
         }
     }

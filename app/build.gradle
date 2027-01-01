@@ -50,6 +50,8 @@ android {
             all {
                 maxHeapSize = '2g'
                 systemProperty 'robolectric.graphicsMode', 'NATIVE'
+                systemProperty 'robolectric.dependency.repo.id', 'maven-central-spiegel'
+                systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
                 systemProperty 'screenshots.dir', layout.buildDirectory.dir('screenshots').get().asFile.path
             }
         }
