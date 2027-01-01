@@ -1,0 +1,69 @@
+package org.hackbert.lovetagebuch.ui
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.core.view.isVisible
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.hackbert.lovetagebuch.R
+import org.hackbert.lovetagebuch.app
+import org.hackbert.lovetagebuch.data.SpaceStatus
+import org.hackbert.lovetagebuch.sync.ThoughtNotifier
+
+class MainActivity : BaseActivity(R.color.primary_dark) {
+
+    private val askForNotifications = registerForActivityResult(RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val countText: TextView = findViewById(R.id.thoughtCountText)
+        val totalText: TextView = findViewById(R.id.totalThoughtsText)
+        val partnerText: TextView = findViewById(R.id.partnerThoughtsText)
+
+        findViewById<View>(R.id.thoughtButton).setOnClickListener {
+            app.scope.launch { app.thoughts.think() }
+        }
+        app.thoughts.total.show { totalText.text = resources.getQuantityString(R.plurals.total_thoughts, it, it) }
+        combine(app.thoughts.today, app.couples.current, ::Pair).show { (today, space) ->
+            countText.text = resources.getQuantityString(R.plurals.thought_count, today.mine, today.mine)
+            partnerText.isVisible = today.fromPartner > 0 && space?.status == SpaceStatus.ACTIVE
+            partnerText.text = resources.getQuantityString(
+                R.plurals.partner_thoughts,
+                today.fromPartner,
+                space?.partnerName.orEmpty().ifBlank { getString(R.string.invite_default_name) },
+                today.fromPartner
+            )
+        }
+
+        app.couples.current.show { space ->
+            if (space?.status == SpaceStatus.ACTIVE) offerNotifications()
+        }
+
+        open(R.id.settingsButton, SettingsActivity::class.java)
+        open(R.id.statisticsCard, StatisticsActivity::class.java)
+        open(R.id.diaryCard, DiaryListActivity::class.java)
+        open(R.id.photosCard, PhotoGalleryActivity::class.java)
+        open(R.id.partnerCard, PartnerActivity::class.java)
+        open(R.id.hilfeCard, HilfeActivity::class.java)
+        open(R.id.ueberMichCard, UeberMichActivity::class.java)
+    }
+
+    /** Erst fragen, wenn es einen Grund gibt: Jetzt kann jemand an einen denken. */
+    private fun offerNotifications() {
+        if (app.preferences.askedForNotifications || !ThoughtNotifier.needsPermission(this)) return
+        app.preferences.askedForNotifications = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun open(view: Int, target: Class<*>) =
+        findViewById<View>(view).setOnClickListener { startActivity(Intent(this, target)) }
+}

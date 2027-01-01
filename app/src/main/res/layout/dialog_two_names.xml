@@ -7,10 +7,13 @@
 
     <EditText
         android:id="@+id/myNameInput"
+        android:autofillHints="personName"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Dein Name"
+        android:hint="@string/invite_accept_hint"
         android:inputType="textPersonName"
+        android:maxLength="40"
+        android:minHeight="48dp"
         android:textSize="16sp"
         android:padding="12dp"/>
 

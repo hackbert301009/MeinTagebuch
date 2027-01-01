@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -24,7 +25,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Über mich"
+                android:text="@string/section_ueber_mich"
                 android:textSize="24sp"
                 android:textStyle="bold"
                 android:textColor="@color/primary_text"
@@ -33,7 +34,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Erzähle etwas über dich selbst..."
+                android:text="@string/about_intro"
                 android:textSize="13sp"
                 android:textColor="@color/secondary_text"
                 android:layout_marginBottom="12dp"/>
@@ -54,9 +55,10 @@
 
                     <EditText
                         android:id="@+id/aboutMeEditText"
+                        android:importantForAutofill="no"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="Meine Hobbys, Interessen, was mich ausmacht..."
+                        android:hint="@string/about_hint"
                         android:textColorHint="@color/secondary_text"
                         android:textColor="@color/primary_text"
                         android:minLines="6"
@@ -69,7 +71,7 @@
                         android:id="@+id/saveAboutMeButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="💾 Speichern"
+                        android:text="@string/about_save"
                         android:layout_gravity="end"
                         android:layout_marginTop="8dp"
                         app:cornerRadius="12dp"/>
@@ -81,7 +83,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Credits und Rechtliches"
+                android:text="@string/about_credits"
                 android:textSize="24sp"
                 android:textStyle="bold"
                 android:textColor="@color/primary_text"
@@ -113,6 +115,8 @@
                             android:layout_width="56dp"
                             android:layout_height="56dp"
                             android:text="👨‍💻"
+                            android:importantForAccessibility="no"
+                            tools:ignore="HardcodedText"
                             android:textSize="32sp"
                             android:gravity="center"/>
 
@@ -126,7 +130,7 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Entwickelt von Hackbert"
+                                android:text="@string/about_developer"
                                 android:textSize="18sp"
                                 android:textStyle="bold"
                                 android:textColor="@color/primary_text"/>
@@ -134,7 +138,7 @@
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:text="Mit ❤️ entwickelt"
+                                android:text="@string/about_love"
                                 android:textSize="13sp"
                                 android:textColor="@color/secondary_text"
                                 android:layout_marginTop="4dp"/>
@@ -150,7 +154,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Diese App wurde komplett eigenständig entwickelt und finanziert. Alle Rechte liegen bei Hackbert."
+                        android:text="@string/about_rights"
                         android:textSize="14sp"
                         android:textColor="@color/primary_text"
                         android:lineSpacingExtra="4dp"
@@ -159,7 +163,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="💡 Dieses Projekt wird vollständig privat finanziert, ohne externe Investoren oder Werbung. Deine Privatsphäre steht an erster Stelle."
+                        android:text="@string/about_funding"
                         android:textSize="13sp"
                         android:textColor="@color/secondary_text"
                         android:lineSpacingExtra="4dp"
@@ -168,7 +172,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="🙏 Besonderer Dank"
+                        android:text="@string/about_thanks_title"
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:textColor="@color/primary_text"
@@ -177,7 +181,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="• Allen Beta-Testern für ihr wertvolles Feedback\n• Der Open-Source-Community für großartige Tools\n• Dir, für die Nutzung dieser App! 💕"
+                        android:text="@string/about_thanks"
                         android:textSize="13sp"
                         android:textColor="@color/secondary_text"
                         android:lineSpacingExtra="4dp"/>
@@ -207,6 +211,8 @@
                         android:layout_width="32dp"
                         android:layout_height="32dp"
                         android:text="©"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="20sp"
                         android:textStyle="bold"
                         android:gravity="center"
@@ -217,7 +223,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="© 2025 Hackbert. Alle Rechte vorbehalten."
+                        android:text="@string/about_copyright"
                         android:textSize="13sp"
                         android:textColor="@color/secondary_text"/>
                 </LinearLayout>
@@ -247,6 +253,8 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:text="🌐"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="28sp"
                         android:gravity="center"/>
 
@@ -260,7 +268,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Besuche hackbert.org"
+                            android:text="@string/about_website"
                             android:textSize="17sp"
                             android:textStyle="bold"
                             android:textColor="@android:color/white"/>
@@ -268,7 +276,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Mehr Projekte und Kontakt"
+                            android:text="@string/about_website_info"
                             android:textSize="13sp"
                             android:textColor="@android:color/white"
                             android:alpha="0.9"
@@ -276,6 +284,7 @@
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_menu_send"
@@ -287,7 +296,8 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Version 1.0.0"
+                android:id="@+id/versionText"
+                tools:text="Version 1.1.0"
                 android:textSize="12sp"
                 android:textColor="@color/secondary_text"
                 android:gravity="center"

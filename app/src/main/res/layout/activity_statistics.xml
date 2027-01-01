@@ -20,7 +20,7 @@
         android:id="@+id/emptyText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Noch keine Gedanken vorhanden.\nDrücke den Button auf der Startseite! 💕"
+        android:text="@string/statistics_empty"
         android:textSize="16sp"
         android:textColor="@color/secondary_text"
         android:textAlignment="center"

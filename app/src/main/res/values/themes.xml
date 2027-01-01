@@ -1,9 +1,11 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.MeinTagebuch" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- Die Farben der App sind für helle Flächen gemacht. Mit DayNight wurden Dialoge nachts unlesbar. -->
+    <style name="Theme.MeinTagebuch" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/primary_dark</item>
+        <item name="colorPrimaryContainer">@color/accent</item>
+        <item name="colorSurfaceContainerHigh">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
     </style>
-
-    <style name="Theme.MeinTagebuch" parent="Base.Theme.MeinTagebuch" />
 </resources>

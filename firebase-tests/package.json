@@ -1,0 +1,14 @@
+{
+  "name": "lovetagebuch-regeltests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../firebase.json --project demo-lovetagebuch --only database \"node --test\"",
+    "e2e": "firebase emulators:exec --config ../firebase.json --project demo-tagebuch --only auth,database \"node android-e2e.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1",
+    "firebase-tools": "^15.0.0"
+  }
+}

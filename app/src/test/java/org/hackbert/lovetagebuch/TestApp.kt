@@ -1,0 +1,71 @@
+package org.hackbert.lovetagebuch
+
+import android.os.Looper
+import androidx.lifecycle.ViewModelProvider
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.hackbert.lovetagebuch.data.AppDatabase
+import org.hackbert.lovetagebuch.remote.Remote
+import org.hackbert.lovetagebuch.sync.FakeRemote
+import org.hackbert.lovetagebuch.sync.FakeServer
+import org.robolectric.Shadows.shadowOf
+import java.lang.reflect.Modifier
+
+/** Die echte App mit Datenbank im Speicher und einem nachgebauten Server. */
+class TestApp : App() {
+    val server = FakeServer()
+    override val db: AppDatabase by lazy { memoryDatabase() }
+    override val remote: Remote by lazy { FakeRemote(server) }
+
+    override fun onCreate() {
+        // AndroidX merkt sich die erste App für alle ViewModels. Im Test gibt es aber je Test eine neue.
+        ViewModelProvider.AndroidViewModelFactory::class.java.declaredFields
+            .filter { Modifier.isStatic(it.modifiers) && it.type == ViewModelProvider.AndroidViewModelFactory::class.java }
+            .also { check(it.isNotEmpty()) }
+            .forEach { it.isAccessible = true; it.set(null, null) }
+        super.onCreate()
+    }
+
+    /** Die Tests starten den Abgleich selbst, wenn sie ihn brauchen. */
+    override fun startSync() = Unit
+}
+
+val testApp: TestApp get() = ApplicationProvider.getApplicationContext()
+
+fun memoryDatabase(): AppDatabase = Room.inMemoryDatabaseBuilder(
+    ApplicationProvider.getApplicationContext(),
+    AppDatabase::class.java
+).build()
+
+/** Führt [block] im Hintergrund aus und hält dabei den Hauptthread am Laufen, wie auf einem Handy. */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun <T> runApp(timeoutMillis: Long = 30_000, block: suspend CoroutineScope.() -> T): T {
+    val scope = CoroutineScope(Dispatchers.Default)
+    val result = scope.async { withTimeout(timeoutMillis) { block() } }
+    try {
+        while (!result.isCompleted) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(2)
+        }
+        result.getCompletionExceptionOrNull()?.let { throw it }
+        return result.getCompleted()
+    } finally {
+        scope.cancel()
+    }
+}
+
+/** Wartet, bis etwas eintritt, und meldet sonst, worauf gewartet wurde. */
+suspend fun eventually(what: String, seconds: Int = 10, condition: suspend () -> Boolean) {
+    repeat(seconds * 50) {
+        if (condition()) return
+        delay(20)
+    }
+    throw AssertionError("Nicht eingetreten: $what")
+}

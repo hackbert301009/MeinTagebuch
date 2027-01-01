@@ -24,7 +24,7 @@
             android:id="@+id/emptyText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Noch keine Fotos vorhanden.\nFüge deine erste Erinnerung hinzu! 📸"
+            android:text="@string/photos_empty"
             android:textSize="16sp"
             android:textColor="@color/secondary_text"
             android:textAlignment="center"
@@ -43,6 +43,7 @@
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/addPhotoButton"
+        android:contentDescription="@string/photos_add"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"

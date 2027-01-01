@@ -1,0 +1,77 @@
+package org.hackbert.lovetagebuch
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.FirebaseDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.hackbert.lovetagebuch.data.AppDatabase
+import org.hackbert.lovetagebuch.data.BackupManager
+import org.hackbert.lovetagebuch.data.DiaryRepository
+import org.hackbert.lovetagebuch.data.PhotoRepository
+import org.hackbert.lovetagebuch.data.Preferences
+import org.hackbert.lovetagebuch.data.ThoughtRepository
+import org.hackbert.lovetagebuch.remote.FirebaseRemote
+import org.hackbert.lovetagebuch.remote.Remote
+import org.hackbert.lovetagebuch.sync.CoupleRepository
+import org.hackbert.lovetagebuch.sync.SyncEngine
+import org.hackbert.lovetagebuch.sync.SyncWorker
+import java.io.File
+
+/** Baut die Teile der App einmal zusammen. Für Tests lassen sich Datenbank und Server ersetzen. */
+open class App : Application() {
+
+    /** Für Arbeit, die das Schließen eines Bildschirms überleben soll, zum Beispiel Speichern. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    open val db: AppDatabase by lazy { AppDatabase.open(this) }
+    open val remote: Remote by lazy { FirebaseRemote(FirebaseAuth.getInstance(), FirebaseDatabase.getInstance()) }
+
+    val preferences by lazy { Preferences(this) }
+    val diary by lazy { DiaryRepository(db) }
+    val thoughts by lazy { ThoughtRepository(db) }
+    val photos by lazy { PhotoRepository(db, File(filesDir, "photos")) }
+    val backup by lazy { BackupManager(db, photos, preferences) }
+    val sync by lazy { SyncEngine(db, remote) }
+    val couples by lazy { CoupleRepository(db, remote, sync) }
+
+    var isVisible = false
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        startSync()
+    }
+
+    protected open fun startSync() {
+        scope.launch {
+            couples.current.map { it != null }.distinctUntilChanged()
+                .collect { SyncWorker.schedule(this@App, connected = it) }
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            private var job: Job? = null
+
+            override fun onStart(owner: LifecycleOwner) {
+                isVisible = true
+                job = sync.start(scope)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                isVisible = false
+                job?.cancel()
+                scope.launch { if (couples.currentSpace() != null) SyncWorker.runSoon(this@App) }
+            }
+        })
+    }
+}
+
+val Context.app: App get() = applicationContext as App
