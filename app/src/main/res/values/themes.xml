@@ -8,4 +8,13 @@
         <item name="colorSurfaceContainerHigh">@color/background</item>
         <item name="android:windowBackground">@color/background</item>
     </style>
+
+    <!-- Weiße Symbole und weißer Suchtext auf der pinken Leiste -->
+    <style name="ThemeOverlay.MeinTagebuch.Toolbar" parent="">
+        <item name="colorControlNormal">@color/white</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorHint">#CCFFFFFF</item>
+        <item name="colorControlActivated">@color/white</item>
+        <item name="colorAccent">@color/white</item>
+    </style>
 </resources>

@@ -8,8 +8,10 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -20,12 +22,15 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isInvisible
+import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.hackbert.lovetagebuch.R
+import org.hackbert.lovetagebuch.app
 
 /**
  * Hält Inhalte von Status- und Navigationsleiste frei. Ab Android 15 zeichnen Apps sonst darunter.
@@ -34,6 +39,9 @@ abstract class BaseActivity(
     @param:ColorRes private val statusBarColor: Int = R.color.primary,
     private val darkStatusIcons: Boolean = false
 ) : AppCompatActivity() {
+
+    /** Nur der Sperrbildschirm zeigt nichts Privates. */
+    protected open val showsContent = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val status = if (darkStatusIcons) {
@@ -58,6 +66,41 @@ abstract class BaseActivity(
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             background.barHeight = bars.top
             WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.lock.onReturn()
+        hideFromRecents()
+        if (showsContent && app.lock.isLocked) {
+            startActivity(Intent(this, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
+        coverIfLocked()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        coverIfLocked()
+    }
+
+    /** Sonst blitzt der Inhalt auf, bevor der Sperrbildschirm darüber liegt. Dialoge sind eigene Fenster. */
+    private fun coverIfLocked() {
+        val hidden = showsContent && app.lock.isLocked
+        findViewById<View>(android.R.id.content).isInvisible = hidden
+        supportFragmentManager.fragments.filterIsInstance<DialogFragment>().forEach {
+            it.dialog?.window?.decorView?.isInvisible = hidden
+        }
+    }
+
+    /** Mit App-Sperre soll auch das Vorschaubild im App-Umschalter nichts verraten. */
+    protected fun hideFromRecents() {
+        val private = app.lock.enabled
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> setRecentsScreenshotEnabled(!private)
+            // Ältere Geräte können das nur zusammen mit Screenshots verbieten.
+            private -> window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else -> window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 

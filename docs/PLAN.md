@@ -50,11 +50,12 @@ Ohne eigenen Server darf Android im Hintergrund nur etwa alle 15 Minuten nachseh
 
 ## Etappe 4: Erinnerungen
 
-- [ ] Suche, Monatskalender, „An diesem Tag“
-- [ ] App-Sperre mit Fingerabdruck oder Geräte-PIN, Vorschau im App-Umschalter verborgen
+- [x] Suche (Umlaute und Groß-/Kleinschreibung egal), Kalender mit allen Tagen, an denen es Einträge gibt
+- [x] „An diesem Tag“ auf der Startseite: Jahrestage, im ersten Jahr auch nach 1, 3 und 6 Monaten
+- [x] App-Sperre mit Fingerabdruck, Gesicht oder Geräte-PIN, Vorschau im App-Umschalter verborgen
 - [ ] Fotos teilen, sofern die Kostenfrage geklärt ist
 
-**Fertig, wenn:** ein Jahr an Testeinträgen flüssig durchsuchbar ist und die Sperre nach Neustart und App-Wechsel greift.
+**Fertig, wenn:** ein Jahr an Testeinträgen flüssig durchsuchbar ist und die Sperre nach Neustart und App-Wechsel greift. Im Test erfüllt (zehn Jahre in unter einer Sekunde), auf einem echten Handy noch zu prüfen.
 
 ## Etappe 5: Veröffentlichen (optional)
 

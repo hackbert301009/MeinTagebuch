@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.app
+import org.hackbert.lovetagebuch.data.Memory
 import org.hackbert.lovetagebuch.data.SpaceStatus
 import org.hackbert.lovetagebuch.sync.ThoughtNotifier
 
@@ -42,6 +43,10 @@ class MainActivity : BaseActivity(R.color.primary_dark) {
             )
         }
 
+        combine(app.diary.memory, app.couples.current, ::Pair).show { (memory, space) ->
+            showMemory(memory, connected = space?.status == SpaceStatus.ACTIVE)
+        }
+
         app.couples.current.show { space ->
             if (space?.status == SpaceStatus.ACTIVE) offerNotifications()
         }
@@ -53,6 +58,19 @@ class MainActivity : BaseActivity(R.color.primary_dark) {
         open(R.id.partnerCard, PartnerActivity::class.java)
         open(R.id.hilfeCard, HilfeActivity::class.java)
         open(R.id.ueberMichCard, UeberMichActivity::class.java)
+    }
+
+    private fun showMemory(memory: Memory?, connected: Boolean) {
+        val card: View = findViewById(R.id.memoryCard)
+        card.isVisible = memory != null
+        if (memory == null) return
+        findViewById<TextView>(R.id.memoryTitle).text =
+            if (memory.years > 0) resources.getQuantityString(R.plurals.memory_years, memory.years, memory.years)
+            else resources.getQuantityString(R.plurals.memory_months, memory.months, memory.months)
+        // Auf die Startseite schaut auch mal der Partner. Privates steht dort nicht im Klartext.
+        findViewById<TextView>(R.id.memoryText).text =
+            if (connected && memory.item.isPrivate) getString(R.string.memory_private) else memory.item.entry.text
+        card.setOnClickListener { startActivity(DiaryListActivity.intent(this, memory.day)) }
     }
 
     /** Erst fragen, wenn es einen Grund gibt: Jetzt kann jemand an einen denken. */

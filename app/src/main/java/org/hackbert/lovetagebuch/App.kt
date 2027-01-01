@@ -30,6 +30,8 @@ import org.hackbert.lovetagebuch.remote.Remote
 import org.hackbert.lovetagebuch.sync.CoupleRepository
 import org.hackbert.lovetagebuch.sync.SyncEngine
 import org.hackbert.lovetagebuch.sync.SyncWorker
+import org.hackbert.lovetagebuch.ui.DeviceUnlocker
+import org.hackbert.lovetagebuch.ui.Unlocker
 import java.io.File
 
 /** Baut die Teile der App einmal zusammen. Für Tests lassen sich Datenbank und Server ersetzen. */
@@ -55,11 +57,17 @@ open class App : Application() {
     val sync by lazy { SyncEngine(db, remote) }
     val couples by lazy { CoupleRepository(db, remote, sync) }
 
+    val lock by lazy { AppLock(preferences) }
+    open val unlocker: Unlocker by lazy { DeviceUnlocker() }
+
     var isVisible = false
         private set
 
     override fun onCreate() {
         super.onCreate()
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) = lock.onLeave()
+        })
         startSync()
     }
 

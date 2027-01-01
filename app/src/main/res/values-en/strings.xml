@@ -236,4 +236,25 @@
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
     </plurals>
+    <string name="diary_search">Search diary</string>
+    <string name="diary_calendar">Pick a day</string>
+    <string name="diary_calendar_title">Days with entries</string>
+    <string name="diary_show_all">Show all days</string>
+    <string name="diary_nothing_found">Nothing found 🔍</string>
+    <plurals name="memory_years">
+        <item quantity="one">One year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <plurals name="memory_months">
+        <item quantity="one">One month ago</item>
+        <item quantity="other">%d months ago</item>
+    </plurals>
+    <string name="memory_private">🔒 An entry just for you</string>
+    <string name="lock_title">Lock the app</string>
+    <string name="lock_info">Open only with your fingerprint, face or phone PIN</string>
+    <string name="lock_prompt">Unlock your diary</string>
+    <string name="lock_message">Your diary is locked</string>
+    <string name="lock_open">🔓 Unlock</string>
+    <string name="lock_unavailable">First set up a screen lock in the Android settings, for example a PIN.</string>
+    <string name="lock_gone">The app lock is now off because your phone no longer has a screen lock.</string>
 </resources>

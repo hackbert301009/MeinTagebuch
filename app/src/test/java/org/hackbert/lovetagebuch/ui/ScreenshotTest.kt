@@ -11,12 +11,15 @@ import android.graphics.Shader
 import android.view.View
 import android.widget.ImageView
 import android.widget.ScrollView
+import androidx.appcompat.widget.SearchView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
+import com.google.android.material.appbar.MaterialToolbar
 import kotlinx.coroutines.runBlocking
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.data.DiaryEntry
 import org.hackbert.lovetagebuch.data.Thought
+import org.hackbert.lovetagebuch.data.startMillis
 import org.hackbert.lovetagebuch.sync.CoupleRepository
 import org.hackbert.lovetagebuch.sync.FakeRemote
 import org.hackbert.lovetagebuch.sync.Phone
@@ -27,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDate
 
 /** Zeichnet jeden Bildschirm nach build/screenshots, damit Änderungen am Aussehen auffallen. */
 @RunWith(RobolectricTestRunner::class)
@@ -63,6 +67,9 @@ class ScreenshotTest {
             app.photos.describe(app.photos.add { picture(color.toInt()).inputStream() }.id, text)
         }
         app.diary.create("Gerade erst geschrieben", true)
+        val space = app.couples.currentSpace()!!.id
+        val lastYear = LocalDate.now().minusYears(1).startMillis() + 20 * hour
+        app.db.diary().save(DiaryEntry(text = "Wir haben uns heute zum ersten Mal „Ich liebe dich“ gesagt. Ich war so aufgeregt!", spaceId = space, createdAt = lastYear))
     }
 
     private fun picture(color: Int): ByteArray {
@@ -103,10 +110,25 @@ class ScreenshotTest {
         app.preferences.askedForNotifications = true
         shoot<MainActivity>("start") { waitFor("Partner") { it.text(R.id.partnerThoughtsText).contains("Tom") } }
         shoot<DiaryListActivity>("tagebuch")
+        shoot<DiaryListActivity>("tagebuch-suche") { a ->
+            a.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch).expandActionView()
+            (a.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch).actionView as SearchView).setQuery("heute", false)
+            waitFor("gefiltert") { a.view<RecyclerView>(R.id.diaryRecyclerView).childCount == 3 }
+        }
+        ActivityScenario.launch<DiaryListActivity>(DiaryListActivity.intent(app, LocalDate.now().minusYears(1))).use { scenario ->
+            scenario.onActivity { a ->
+                waitFor("Tag") { a.view<RecyclerView>(R.id.diaryRecyclerView).childCount == 1 }
+                a.window.decorView.capture("tagebuch-tag")
+            }
+        }
         shoot<PhotoGalleryActivity>("fotos") { a -> waitFor("Bilder") { a.view<RecyclerView>(R.id.photoRecyclerView).hasImages() } }
         shoot<StatisticsActivity>("statistik")
         shoot<PartnerActivity>("partner")
         shoot<SettingsActivity>("einstellungen")
+        app.lock.enabled = true
+        app.lock.onLeave()
+        shoot<LockActivity>("gesperrt")
+        app.lock.enabled = false
         shoot<HilfeActivity>("hilfe")
         shoot<UeberMichActivity>("ueber-mich")
     }
@@ -119,6 +141,12 @@ class ScreenshotTest {
             it.tap(R.id.addDiaryButton)
             waitForDialog("Mit Tom teilen")
             capture("dialog-eintrag")
+        }
+        shoot<DiaryListActivity>("dialog-hintergrund") {
+            waitFor("geladen") { it.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionCalendar).isVisible }
+            it.view<MaterialToolbar>(R.id.toolbar).menu.performIdentifierAction(R.id.actionCalendar, 0)
+            waitForDialog("Tage mit Einträgen")
+            capture("dialog-kalender")
         }
         shoot<PartnerActivity>("dialog-hintergrund") {
             it.tap(R.id.disconnectButtonCard)

@@ -1,6 +1,8 @@
 package org.hackbert.lovetagebuch
 
+import android.content.Context
 import android.os.Looper
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -15,6 +17,7 @@ import org.hackbert.lovetagebuch.data.AppDatabase
 import org.hackbert.lovetagebuch.remote.Remote
 import org.hackbert.lovetagebuch.sync.FakeRemote
 import org.hackbert.lovetagebuch.sync.FakeServer
+import org.hackbert.lovetagebuch.ui.Unlocker
 import org.robolectric.Shadows.shadowOf
 import java.lang.reflect.Modifier
 
@@ -23,6 +26,8 @@ class TestApp : App() {
     val server = FakeServer()
     override val db: AppDatabase by lazy { memoryDatabase() }
     override val remote: Remote by lazy { FakeRemote(server) }
+
+    override val unlocker = FakeUnlocker()
 
     override fun onCreate() {
         // AndroidX merkt sich die erste App für alle ViewModels. Im Test gibt es aber je Test eine neue.
@@ -35,6 +40,16 @@ class TestApp : App() {
 
     /** Die Tests starten den Abgleich selbst, wenn sie ihn brauchen. */
     override fun startSync() = Unit
+}
+
+/** Statt Fingerabdruck: Der Test entscheidet, wie die Frage ausgeht. */
+class FakeUnlocker : Unlocker {
+    var available = true
+    var answer: ((Boolean) -> Unit)? = null
+    override fun isAvailable(context: Context) = available
+    override fun ask(activity: FragmentActivity, onResult: (Boolean) -> Unit) {
+        answer = onResult
+    }
 }
 
 val testApp: TestApp get() = ApplicationProvider.getApplicationContext()

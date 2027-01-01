@@ -82,6 +82,10 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
+        <activity
+            android:name=".ui.LockActivity"
+            android:exported="false" />
+
         <!-- Merkt sich die gewählte Sprache auf Geräten vor Android 13 -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

@@ -42,6 +42,7 @@ class PhotoGalleryActivity : BaseActivity() {
             adapter.submitList(photos)
         }
         findViewById<View>(R.id.addPhotoButton).setOnClickListener {
+            app.lock.excuse()
             picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
         }
     }

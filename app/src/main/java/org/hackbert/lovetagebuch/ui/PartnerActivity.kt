@@ -224,6 +224,7 @@ class PartnerActivity : BaseActivity(R.color.background, darkStatusIcons = true)
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, getString(R.string.partner_invite_text, link))
+        app.lock.excuse()
         startActivity(Intent.createChooser(send, getString(R.string.partner_invite_share_title)))
     }
 

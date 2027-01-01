@@ -1,7 +1,10 @@
 package org.hackbert.lovetagebuch.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 
 /** Einträge anlegen, ändern und löschen. Gespeichert wird immer zuerst auf dem Gerät. */
 class DiaryRepository(
@@ -11,6 +14,9 @@ class DiaryRepository(
     private val diary = db.diary()
 
     val items: Flow<List<DiaryItem>> = diary.observeAll()
+
+    /** „An diesem Tag“: eine Erinnerung für heute, falls es eine gibt. */
+    val memory: Flow<Memory?> = combine(items, currentDay(clock), Memory::find).flowOn(Dispatchers.Default)
 
     suspend fun get(id: String): DiaryEntry? = diary.get(id)?.takeUnless { it.deleted }
 

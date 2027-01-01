@@ -322,6 +322,8 @@ class SyncEngine(
                 onDenied()
             } catch (e: RemoteException) {
                 Log.w(TAG, "Auch der Abgleich scheitert: ${e.error}")
+            } catch (e: SQLException) {
+                Log.w(TAG, "Datenbank nicht beschreibbar", e)
             }
         }
         delay(backoff(attempt))

@@ -27,6 +27,11 @@ class Preferences(context: Context) {
         get() = devicePrefs.getBoolean("asked_for_notifications", false)
         set(value) = devicePrefs.edit { putBoolean("asked_for_notifications", value) }
 
+    /** Wird mitgesichert: Ein geschütztes Tagebuch soll es auch auf dem nächsten Handy bleiben. */
+    var appLock: Boolean
+        get() = prefs.getBoolean("app_lock", false)
+        set(value) = prefs.edit { putBoolean("app_lock", value) }
+
     fun draft(key: String): String? = prefs.getString("draft_$key", null)
 
     /** Ob der Entwurf geteilt werden sollte. Im Zweifel nicht: Privates darf nie aus Versehen hinaus. */

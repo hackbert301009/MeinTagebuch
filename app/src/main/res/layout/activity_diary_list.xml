@@ -17,9 +17,23 @@
             android:layout_height="?attr/actionBarSize"
             android:background="@color/primary"
             android:elevation="4dp"
+            android:theme="@style/ThemeOverlay.MeinTagebuch.Toolbar"
             app:titleTextColor="@android:color/white"
             app:subtitleTextColor="@android:color/white"
             app:navigationIconTint="@android:color/white"/>
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/dayChip"
+            style="@style/Widget.Material3.Chip.Input"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/primary"
+            android:visibility="gone"
+            app:chipBackgroundColor="@color/card_background"
+            app:chipStrokeColor="@color/primary"
+            app:closeIconTint="@color/primary"/>
 
         <TextView
             android:id="@+id/emptyText"

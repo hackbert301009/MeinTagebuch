@@ -19,6 +19,7 @@ import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.app
 import org.hackbert.lovetagebuch.data.InvalidBackupException
@@ -82,12 +83,15 @@ class SettingsActivity : BaseActivity() {
         setContentView(R.layout.activity_settings)
         setUpToolbar(findViewById(R.id.settingsToolbar), getString(R.string.settings_title))
         setUpLanguage()
+        setUpLock()
 
         findViewById<View>(R.id.ratingCard).setOnClickListener { showRatingDialog() }
         findViewById<View>(R.id.exportCard).setOnClickListener {
+            app.lock.excuse()
             exportTo.launch("love-tagebuch-${LocalDate.now()}.zip")
         }
         findViewById<View>(R.id.importCard).setOnClickListener {
+            app.lock.excuse()
             // Manche Dateimanager melden ZIP-Dateien nur als allgemeine Binärdatei.
             importFrom.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
         }
@@ -104,6 +108,30 @@ class SettingsActivity : BaseActivity() {
         model.outcomes.show { outcome ->
             deleteCard.isVisible = app.remote.uid != null
             showOutcome(outcome)
+        }
+    }
+
+    private fun setUpLock() {
+        val switch: MaterialSwitch = findViewById(R.id.lockSwitch)
+        switch.isChecked = app.lock.enabled
+        findViewById<View>(R.id.lockCard).setOnClickListener {
+            if (!app.unlocker.isAvailable(this)) {
+                MaterialAlertDialogBuilder(this)
+                    .setMessage(R.string.lock_unavailable)
+                    .setPositiveButton(R.string.action_ok, null)
+                    .show()
+                return@setOnClickListener
+            }
+            app.lock.excuse()
+            // Auch beim Ausschalten: Ein kurz geliehenes Handy soll die Sperre nicht verlieren.
+            app.unlocker.ask(this) { success ->
+                app.lock.endExcuse()
+                if (success) {
+                    app.lock.enabled = !app.lock.enabled
+                    switch.isChecked = app.lock.enabled
+                    hideFromRecents()
+                }
+            }
         }
     }
 

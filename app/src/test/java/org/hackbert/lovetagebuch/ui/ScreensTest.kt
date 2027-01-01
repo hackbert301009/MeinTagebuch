@@ -5,19 +5,29 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.RatingBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SearchView
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.hackbert.lovetagebuch.BuildConfig
 import org.hackbert.lovetagebuch.R
+import org.hackbert.lovetagebuch.data.DiaryEntry
+import org.hackbert.lovetagebuch.data.PRIVATE_SPACE
 import org.hackbert.lovetagebuch.data.SpaceStatus
+import org.hackbert.lovetagebuch.data.startMillis
 import org.hackbert.lovetagebuch.sync.CoupleRepository
 import org.hackbert.lovetagebuch.sync.FakeRemote
 import org.hackbert.lovetagebuch.sync.Phone
@@ -37,6 +47,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.Duration
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class ScreensTest {
@@ -278,6 +290,244 @@ class ScreensTest {
             form.tap("Speichern")
             waitFor("erhalten") { entries().map { it.entry.text } == listOf("alt und viel Neues") }
         }
+    }
+
+    private fun write(text: String, day: LocalDate, spaceId: String = PRIVATE_SPACE) = runBlocking {
+        app.db.diary().save(DiaryEntry(text = text, spaceId = spaceId, createdAt = day.startMillis() + 12 * 3_600_000))
+    }
+
+    private fun DiaryListActivity.shown() =
+        cards.allViews().filter { it.id == R.id.entryText }.map { (it as TextView).text.toString() }.toList()
+
+    private fun DiaryListActivity.searchView() =
+        view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch).actionView as SearchView
+
+    @Test
+    fun sucheFiltertUndUeberstehtDrehen() {
+        val day = LocalDate.now().minusDays(3)
+        write("Am See gebadet", day)
+        write("Pizza gebacken", day.minusDays(1))
+        on<DiaryListActivity> { scenario, activity ->
+            val item = activity.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch)
+            waitFor("geladen") { activity.shown().size == 2 && item.isVisible }
+            item.expandActionView()
+            activity.searchView().setQuery("SEE", false)
+            waitFor("gefiltert") { activity.shown() == listOf("Am See gebadet") }
+
+            scenario.recreate()
+            lateinit var turned: DiaryListActivity
+            scenario.onActivity { turned = it }
+            waitFor("noch gefiltert") { turned.shown() == listOf("Am See gebadet") }
+            repeat(20) { shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(5) }
+            assertEquals("SEE", turned.searchView().query.toString())
+            turned.searchView().setQuery("gibt es nicht", false)
+            waitFor("nichts") { turned.text(R.id.emptyText) == "Nichts gefunden 🔍" && turned.view<View>(R.id.emptyText).isVisible }
+
+            // Ein neuer Eintrag darf nicht hinter der Suche verschwinden.
+            turned.tap(R.id.addDiaryButton)
+            waitFor("wieder alle") { turned.shown().size == 2 }
+            assertFalse(turned.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch).isActionViewExpanded)
+        }
+    }
+
+    @Test
+    fun ohneEintraegeKeineSuche() = on<DiaryListActivity> { _, activity ->
+        waitFor("leer") { activity.view<View>(R.id.emptyText).isVisible }
+        assertFalse(activity.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionSearch).isVisible)
+        assertFalse(activity.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionCalendar).isVisible)
+    }
+
+    @Test
+    fun kalenderZeigtDenGewaehltenTag() {
+        val day = LocalDate.now().minusDays(40)
+        write("vor vierzig Tagen", day)
+        write("gestern", LocalDate.now().minusDays(1))
+        on<DiaryListActivity> { scenario, first ->
+            waitFor("geladen") { first.shown().size == 2 }
+            val menu = first.view<MaterialToolbar>(R.id.toolbar).menu
+            assertTrue(menu.performIdentifierAction(R.id.actionCalendar, 0))
+            first.supportFragmentManager.executePendingTransactions()
+            // Der Kalender übersteht das Drehen und meldet sich danach noch.
+            scenario.recreate()
+            lateinit var activity: DiaryListActivity
+            scenario.onActivity { activity = it }
+            @Suppress("UNCHECKED_CAST")
+            val picker = activity.supportFragmentManager.fragments.single { it is MaterialDatePicker<*> } as MaterialDatePicker<Long>
+            waitFor("offen") { picker.dialog?.isShowing == true }
+            val validator = EntryDays(longArrayOf(day.toEpochDay()))
+            assertTrue(validator.isValid(EntryDays.toPicker(day)))
+            assertFalse(validator.isValid(EntryDays.toPicker(day.plusDays(1))))
+            val cell = picker.requireView().allViews().first { it.id == com.google.android.material.R.id.month_grid } as android.widget.GridView
+            val month = cell.adapter
+            val days = setOf(day, LocalDate.now().minusDays(1))
+            fun at(position: Int) = (month.getItem(position) as Long?)?.let(EntryDays::fromPicker)
+            // Ein Tag ohne Eintrag lässt sich nicht wählen.
+            val emptyDay = (0 until month.count).first { at(it) != null && at(it) !in days }
+            cell.performItemClick(cell, emptyDay, month.getItemId(emptyDay))
+            assertNull(picker.selection)
+            val index = (0 until month.count).first { at(it) in days }
+            cell.performItemClick(cell, index, month.getItemId(index))
+            picker.requireView().findViewById<View>(com.google.android.material.R.id.confirm_button).performClick()
+            val chosen = EntryDays.fromPicker(picker.selection!!)
+            val expected = if (chosen == day) "vor vierzig Tagen" else "gestern"
+            waitFor("gefiltert auf $chosen") { activity.shown() == listOf(expected) }
+            assertTrue(activity.view<View>(R.id.dayChip).isVisible)
+            activity.tap(R.id.dayChip)
+            waitFor("wieder alle") { activity.shown().size == 2 }
+            assertFalse(activity.view<View>(R.id.dayChip).isVisible)
+        }
+    }
+
+    // --- An diesem Tag ---
+
+    @Test
+    fun erinnerungFuehrtZumTag() {
+        val day = LocalDate.now().minusYears(2)
+        write("Unser erster Urlaub", day)
+        write("Gestern", LocalDate.now().minusDays(1))
+        on<MainActivity> { _, main ->
+            waitFor("Karte") { main.view<View>(R.id.memoryCard).isVisible }
+            assertEquals("Vor 2 Jahren", main.text(R.id.memoryTitle))
+            assertEquals("Unser erster Urlaub", main.text(R.id.memoryText))
+            main.tap(R.id.memoryCard)
+        }
+        on<DiaryListActivity>(nextIntent()!!) { scenario, activity ->
+            waitFor("nur der Tag") { activity.shown() == listOf("Unser erster Urlaub") }
+            activity.tap(R.id.dayChip)
+            waitFor("alle") { activity.shown().size == 2 }
+            scenario.recreate()
+            scenario.onActivity { turned -> waitFor("bleibt so") { turned.shown().size == 2 } }
+        }
+    }
+
+    @Test
+    fun startseiteVerraetKeinePrivatenErinnerungen() {
+        connect()
+        write("Überraschung für Tom", LocalDate.now().minusYears(1))
+        on<MainActivity> { _, main ->
+            waitFor("Karte") { main.view<View>(R.id.memoryCard).isVisible }
+            assertEquals("🔒 Ein Eintrag nur für dich", main.text(R.id.memoryText))
+            assertEquals("Vor einem Jahr", main.text(R.id.memoryTitle))
+        }
+    }
+
+    @Test
+    fun ohneJahrestagKeineKarte() = on<MainActivity> { _, main ->
+        waitFor("geladen") { main.text(R.id.thoughtCountText) == "0 Mal" }
+        assertFalse(main.view<View>(R.id.memoryCard).isVisible)
+    }
+
+    // --- App-Sperre ---
+
+    /** Auf dem Handy erledigt das beim Start ein ContentProvider aus dem Manifest, den Robolectric auslässt. */
+    private fun watchProcess() {
+        val companion = ProcessLifecycleOwner.Companion
+        companion.javaClass.methods.single { it.name.startsWith("init") }.invoke(companion, app)
+    }
+
+    private fun Activity.isCovered() = !view<View>(android.R.id.content).isVisible
+
+    @Test
+    fun sperreLaesstSichNurMitAusweisSchalten() = on<SettingsActivity> { _, activity ->
+        val switch: MaterialSwitch = activity.view(R.id.lockSwitch)
+        activity.tap(R.id.lockCard)
+        assertFalse(app.lock.enabled)
+        app.unlocker.answer!!(false)
+        assertFalse(switch.isChecked || app.lock.enabled)
+        activity.tap(R.id.lockCard)
+        app.unlocker.answer!!(true)
+        assertTrue(switch.isChecked && app.lock.enabled)
+        assertFalse("Gerade erst eingeschaltet", app.lock.isLocked)
+        activity.tap(R.id.lockCard)
+        app.unlocker.answer!!(false)
+        assertTrue(switch.isChecked && app.lock.enabled)
+        activity.tap(R.id.lockCard)
+        app.unlocker.answer!!(true)
+        assertFalse(switch.isChecked || app.lock.enabled)
+    }
+
+    @Test
+    fun sperreBrauchtEineBildschirmsperre() = on<SettingsActivity> { _, activity ->
+        app.unlocker.available = false
+        activity.tap(R.id.lockCard)
+        waitForDialog("Richte zuerst")
+        assertFalse(app.lock.enabled)
+    }
+
+    @Test
+    fun verlassenSperrtUndVerdecktAuchOffeneDialoge() {
+        watchProcess()
+        app.lock.enabled = true
+        on<DiaryListActivity> { scenario, activity ->
+            assertFalse(activity.isCovered())
+            assertNull(nextIntent())
+            activity.tap(R.id.addDiaryButton)
+            val form = waitForDialog("Neuer Eintrag")
+            scenario.moveToState(Lifecycle.State.CREATED)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertTrue("Die App ist weg, also gesperrt", app.lock.isLocked)
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertEquals(LockActivity::class.java.name, nextIntent()?.component?.className)
+            assertTrue(activity.isCovered())
+            assertFalse(form.window!!.decorView.isVisible)
+
+            app.lock.unlock()
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            assertFalse(activity.isCovered())
+            assertTrue(form.window!!.decorView.isVisible)
+        }
+    }
+
+    @Test
+    fun jederBildschirmIstNachDemStartGesperrt() {
+        app.preferences.appLock = true
+        listOf(
+            MainActivity::class, DiaryListActivity::class, PhotoGalleryActivity::class, StatisticsActivity::class,
+            PartnerActivity::class, SettingsActivity::class, HilfeActivity::class, UeberMichActivity::class
+        ).forEach { screen ->
+            ActivityScenario.launch<AppCompatActivity>(Intent(app, screen.java)).use { scenario ->
+                scenario.onActivity { assertTrue("${screen.simpleName} offen", it.isCovered()) }
+                assertEquals(screen.simpleName, LockActivity::class.java.name, nextIntent()?.component?.className)
+            }
+        }
+    }
+
+    private fun lockScreen(test: (LockActivity) -> Unit) =
+        Robolectric.buildActivity(LockActivity::class.java).use { test(it.setup().get()) }
+
+    @Test
+    fun sperrbildschirmOeffnetNurMitAusweis() {
+        app.preferences.appLock = true
+        lockScreen { activity ->
+            app.unlocker.answer!!(false)
+            assertTrue(app.lock.isLocked && !activity.isFinishing)
+            activity.onBackPressedDispatcher.onBackPressed()
+            assertTrue("Zurück führt nicht hinein", app.lock.isLocked && !activity.isFinishing)
+            app.unlocker.answer = null
+            activity.tap(R.id.unlockButton)
+            app.unlocker.answer!!(true)
+            assertTrue(!app.lock.isLocked && activity.isFinishing)
+            assertTrue("Die Sperre bleibt eingeschaltet", app.lock.enabled)
+        }
+    }
+
+    @Test
+    fun ohneBildschirmsperreWirdNiemandAusgesperrt() {
+        app.preferences.appLock = true
+        app.unlocker.available = false
+        lockScreen { assertTrue(it.isFinishing) }
+        assertFalse(app.lock.enabled)
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun vorschaubildIstMitSperreVerborgen() {
+        fun Activity.isSecure() = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        on<MainActivity> { _, main -> assertFalse(main.isSecure()) }
+        app.lock.enabled = true
+        on<MainActivity> { _, main -> assertTrue(main.isSecure()) }
     }
 
     // --- Partner ---

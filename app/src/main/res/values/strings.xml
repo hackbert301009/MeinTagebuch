@@ -236,4 +236,25 @@
         <item quantity="one">%d Foto</item>
         <item quantity="other">%d Fotos</item>
     </plurals>
+    <string name="diary_search">Tagebuch durchsuchen</string>
+    <string name="diary_calendar">Tag auswählen</string>
+    <string name="diary_calendar_title">Tage mit Einträgen</string>
+    <string name="diary_show_all">Alle Tage anzeigen</string>
+    <string name="diary_nothing_found">Nichts gefunden 🔍</string>
+    <plurals name="memory_years">
+        <item quantity="one">Vor einem Jahr</item>
+        <item quantity="other">Vor %d Jahren</item>
+    </plurals>
+    <plurals name="memory_months">
+        <item quantity="one">Vor einem Monat</item>
+        <item quantity="other">Vor %d Monaten</item>
+    </plurals>
+    <string name="memory_private">🔒 Ein Eintrag nur für dich</string>
+    <string name="lock_title">App sperren</string>
+    <string name="lock_info">Öffnen nur mit Fingerabdruck, Gesicht oder der PIN deines Handys</string>
+    <string name="lock_prompt">Tagebuch entsperren</string>
+    <string name="lock_message">Dein Tagebuch ist gesperrt</string>
+    <string name="lock_open">🔓 Entsperren</string>
+    <string name="lock_unavailable">Richte zuerst in den Android-Einstellungen eine Bildschirmsperre ein, zum Beispiel eine PIN.</string>
+    <string name="lock_gone">Die App-Sperre ist jetzt aus, weil dein Handy keine Bildschirmsperre mehr hat.</string>
 </resources>
