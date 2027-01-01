@@ -146,7 +146,7 @@
     <string name="partner_status_waiting">Invitation sent. Waiting for your partner …</string>
     <string name="partner_status_login">Please sign in again so your diary keeps syncing. If you had not secured your account, disconnect and connect again. Your entries stay.</string>
     <string name="partner_invite_again">💌 Create a new link</string>
-    <string name="partner_redeem">🔗 Redeem an invitation</string>
+    <string name="partner_redeem">Redeem an invitation</string>
     <string name="partner_redeem_info">Paste the link you received</string>
     <string name="partner_redeem_hint">Link or code</string>
     <string name="partner_redeem_invalid">This does not contain a valid invitation code.</string>
@@ -166,10 +166,10 @@
     <string name="invite_expired">This invitation has expired or was already used. Please ask for a new link.</string>
     <string name="invite_own">This is your own invitation. Send the link to your partner.</string>
     <string name="invite_already_connected">You are already connected. Disconnect first.</string>
-    <string name="account_secure">🔐 Secure your account</string>
+    <string name="account_secure">Secure your account</string>
     <string name="account_secure_info">So your connection survives a new phone</string>
     <string name="account_secured">Secured with %s</string>
-    <string name="account_sign_in">🔑 I already have an account</string>
+    <string name="account_sign_in">I already have an account</string>
     <string name="account_sign_in_info">Sign in and get your diary back</string>
     <string name="account_sign_in_button">Sign in</string>
     <string name="account_secure_button">Secure</string>
@@ -188,9 +188,9 @@
     <string name="account_delete_message">Any connection will be ended. Everything you shared is deleted from the server. Your partner keeps what is already on their phone.</string>
     <string name="account_delete_password">Your password to confirm</string>
     <string name="account_deleted">Account and server data deleted</string>
-    <string name="backup_export">💾 Back up everything</string>
+    <string name="backup_export">Back up everything</string>
     <string name="backup_export_info">Save entries, thoughts and photos to a file</string>
-    <string name="backup_import">📂 Restore a backup</string>
+    <string name="backup_import">Restore a backup</string>
     <string name="backup_import_info">Adds what is missing on this phone</string>
     <string name="backup_warning">The file is not encrypted. Keep it in a safe place.</string>
     <string name="backup_failed">The backup failed. Is there enough free storage?</string>

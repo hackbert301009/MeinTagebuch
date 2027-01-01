@@ -146,7 +146,7 @@
     <string name="partner_status_waiting">Einladung verschickt. Warte auf deinen Partner …</string>
     <string name="partner_status_login">Bitte melde dich wieder an, damit euer Tagebuch weiter abgeglichen wird. Hattest du dein Konto nicht gesichert, trenne die Verbindung und verbindet euch neu. Eure Einträge bleiben.</string>
     <string name="partner_invite_again">💌 Neuen Link erstellen</string>
-    <string name="partner_redeem">🔗 Einladung einlösen</string>
+    <string name="partner_redeem">Einladung einlösen</string>
     <string name="partner_redeem_info">Füge den Link ein, den du bekommen hast</string>
     <string name="partner_redeem_hint">Link oder Code</string>
     <string name="partner_redeem_invalid">Darin steckt kein gültiger Einladungscode.</string>
@@ -166,10 +166,10 @@
     <string name="invite_expired">Diese Einladung ist abgelaufen oder wurde schon benutzt. Bitte lass dir einen neuen Link schicken.</string>
     <string name="invite_own">Das ist deine eigene Einladung. Schick den Link an deinen Partner.</string>
     <string name="invite_already_connected">Du bist schon verbunden. Trenne zuerst die bestehende Verbindung.</string>
-    <string name="account_secure">🔐 Konto sichern</string>
+    <string name="account_secure">Konto sichern</string>
     <string name="account_secure_info">Damit eure Verbindung einen Handywechsel übersteht</string>
     <string name="account_secured">Gesichert mit %s</string>
-    <string name="account_sign_in">🔑 Ich habe schon ein Konto</string>
+    <string name="account_sign_in">Ich habe schon ein Konto</string>
     <string name="account_sign_in_info">Melde dich an und hol euer Tagebuch zurück</string>
     <string name="account_sign_in_button">Anmelden</string>
     <string name="account_secure_button">Sichern</string>
@@ -188,9 +188,9 @@
     <string name="account_delete_message">Eine bestehende Verbindung wird getrennt. Alles, was du geteilt hast, wird vom Server gelöscht. Was dein Partner schon geladen hat, behält er.</string>
     <string name="account_delete_password">Dein Passwort zur Bestätigung</string>
     <string name="account_deleted">Konto und Serverdaten gelöscht</string>
-    <string name="backup_export">💾 Alles sichern</string>
+    <string name="backup_export">Alles sichern</string>
     <string name="backup_export_info">Einträge, Gedanken und Fotos als Datei speichern</string>
-    <string name="backup_import">📂 Sicherung einlesen</string>
+    <string name="backup_import">Sicherung einlesen</string>
     <string name="backup_import_info">Ergänzt, was auf diesem Handy fehlt</string>
     <string name="backup_warning">Die Datei ist nicht verschlüsselt. Bewahre sie an einem sicheren Ort auf.</string>
     <string name="backup_failed">Die Sicherung hat nicht geklappt. Ist genug Speicher frei?</string>

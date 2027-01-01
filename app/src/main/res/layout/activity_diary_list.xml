@@ -18,6 +18,7 @@
             android:background="@color/primary"
             android:elevation="4dp"
             app:titleTextColor="@android:color/white"
+            app:subtitleTextColor="@android:color/white"
             app:navigationIconTint="@android:color/white"/>
 
         <TextView

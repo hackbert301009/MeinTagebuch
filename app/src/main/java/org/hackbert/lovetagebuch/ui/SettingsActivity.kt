@@ -168,7 +168,6 @@ class SettingsActivity : BaseActivity() {
         bar.setOnRatingBarChangeListener { _, rating, _ -> text.setText(ratingText(rating)) }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.rating_dialog_title)
-            .setMessage(R.string.rating_message)
             .setView(view)
             .setPositiveButton(R.string.rating_save) { _, _ ->
                 if (bar.rating > 0) {

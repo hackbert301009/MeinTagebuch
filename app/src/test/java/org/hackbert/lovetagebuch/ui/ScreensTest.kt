@@ -337,7 +337,7 @@ class ScreensTest {
     fun kontoSichernPrueftDieEingabe() {
         connect()
         on<PartnerActivity> { _, activity ->
-            waitFor("Karte") { activity.text(R.id.accountTitle) == "🔐 Konto sichern" }
+            waitFor("Karte") { activity.text(R.id.accountTitle) == "Konto sichern" }
             activity.tap(R.id.accountCard)
             val form = waitForDialog("Konto sichern")
             val email: EditText = form.findViewById(R.id.emailInput)

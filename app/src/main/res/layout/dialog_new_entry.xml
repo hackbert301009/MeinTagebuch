@@ -6,8 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="20dp"
-    android:background="@color/background">
+    android:padding="20dp">
 
     <!-- Header mit Icon -->
     <LinearLayout
