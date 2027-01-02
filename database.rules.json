@@ -1,0 +1,98 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "coupleId": { ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9-]{20,64}$/)" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "inviteCodes": {
+      "$code": {
+        // Nur wer den Code kennt, kann ihn lesen. Auflisten ist nicht möglich.
+        ".read": "auth != null",
+        // Anlegen: nur für ein eigenes Paar ohne zweite Person. Löschen: wer eingeladen hat oder gerade beitritt.
+        // Was es nicht gibt, darf jeder „löschen“: So klappt die Wiederholung nach einer verlorenen Antwort.
+        ".write": "auth != null && ((!data.exists() && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('creator').val() === auth.uid && newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/a/uid').val() === auth.uid && !newData.parent().parent().child('couples').child(newData.child('coupleId').val()).child('members/b').exists()) || (data.exists() && !newData.exists() && (data.child('creator').val() === auth.uid || newData.parent().parent().child('couples').child(data.child('coupleId').val()).child('members/b/uid').val() === auth.uid)))",
+        ".validate": "$code.matches(/^[a-z0-9]{32}$/) && newData.hasChildren(['coupleId', 'creator', 'creatorName', 'createdAt'])",
+        "coupleId": { ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z0-9-]{20,64}$/)" },
+        "creator": { ".validate": "newData.val() === auth.uid" },
+        "creatorName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+        "createdAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "couples": {
+      "$couple": {
+        ".read": "auth != null && (data.child('members/a/uid').val() === auth.uid || data.child('members/b/uid').val() === auth.uid)",
+        // Als Ganzes löschen: eine Einladung, die niemand angenommen hat, oder ein beendetes Paar, das der andere schon verlassen hat.
+        ".write": "auth != null && !newData.exists() && (!data.exists() || (data.child('members/a/uid').val() === auth.uid && (!data.child('members/b').exists() || (data.child('ended').exists() && data.child('members/b/left').val() === true))) || (data.child('members/b/uid').val() === auth.uid && data.child('ended').exists() && data.child('members/a/left').val() === true))",
+
+        "members": {
+          "a": {
+            ".write": "auth != null && newData.child('uid').val() === auth.uid && (data.child('uid').val() === auth.uid || (!data.exists() && !root.child('couples').child($couple).exists()))",
+            ".validate": "newData.hasChildren(['uid', 'name'])",
+            "uid": { ".validate": "newData.isString()" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+            "left": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          },
+          "b": {
+            // Beitreten: Platz frei, nicht das eigene Paar, gültiger Code, und der Code wird im selben Schritt verbraucht.
+            ".write": "auth != null && newData.child('uid').val() === auth.uid && (data.child('uid').val() === auth.uid || (!data.exists() && data.parent().child('a').exists() && data.parent().child('a/uid').val() !== auth.uid && !root.child('couples').child($couple).child('ended').exists() && root.child('inviteCodes').child(newData.child('code').val()).child('coupleId').val() === $couple && root.child('inviteCodes').child(newData.child('code').val()).child('createdAt').val() > now - 86400000 && !newData.parent().parent().parent().parent().child('inviteCodes').child(newData.child('code').val()).exists()))",
+            ".validate": "newData.hasChildren(['uid', 'name'])",
+            "uid": { ".validate": "newData.isString()" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+            "code": { ".validate": "newData.isString() && newData.val().length === 32" },
+            "left": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          },
+          "$other": { ".validate": false }
+        },
+
+        "ended": {
+          ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('members/b').exists() && (data.parent().child('members/a/uid').val() === auth.uid || data.parent().child('members/b/uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['by', 'at'])",
+          "by": { ".validate": "newData.val() === auth.uid" },
+          "at": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        },
+
+        "entries": {
+          ".indexOn": ["updatedAt"],
+          "$entry": {
+            // Nur der Verfasser ändert oder löscht. Nach dem Ende kommt nichts mehr dazu, entfernen bleibt erlaubt.
+            ".write": "auth != null && ((newData.exists() && newData.child('author').val() === auth.uid && (!data.exists() || data.child('author').val() === auth.uid) && (root.child('couples').child($couple).child('members/a/uid').val() === auth.uid || root.child('couples').child($couple).child('members/b/uid').val() === auth.uid) && !root.child('couples').child($couple).child('ended').exists()) || (!newData.exists() && data.child('author').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['author', 'text', 'createdAt', 'updatedAt', 'deleted']) && $entry.matches(/^[a-zA-Z0-9-]{20,64}$/)",
+            "author": { ".validate": "newData.isString()" },
+            "text": { ".validate": "newData.isString() && newData.val().length <= 20000 && (newData.val().length > 0 || newData.parent().child('deleted').val() === true)" },
+            "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "updatedAt": { ".validate": "newData.val() === now" },
+            "deleted": { ".validate": "newData.isBoolean()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "thoughts": {
+          ".indexOn": ["at"],
+          "$thought": {
+            // Erneutes Senden derselben Kennung ist erlaubt: So darf die App nach einem Abbruch einfach wiederholen.
+            ".write": "auth != null && ((newData.exists() && newData.child('author').val() === auth.uid && (!data.exists() || data.child('author').val() === auth.uid) && (root.child('couples').child($couple).child('members/a/uid').val() === auth.uid || root.child('couples').child($couple).child('members/b/uid').val() === auth.uid) && !root.child('couples').child($couple).child('ended').exists()) || (!newData.exists() && data.child('author').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['author', 'at']) && $thought.matches(/^[a-zA-Z0-9-]{20,64}$/)",
+            "author": { ".validate": "newData.isString()" },
+            "at": { ".validate": "newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

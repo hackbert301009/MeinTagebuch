@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -38,13 +39,15 @@
 
                     <TextView
                         android:text="🤗"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textSize="48sp"
                         android:layout_marginBottom="16dp"/>
 
                     <TextView
-                        android:text="Du bist nicht allein"
+                        android:text="@string/help_header"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textSize="24sp"
@@ -53,7 +56,7 @@
                         android:layout_marginBottom="12dp"/>
 
                     <TextView
-                        android:text="Auch schwere Zeiten gehen vorbei. Du bist wertvoll, und es ist okay, Hilfe anzunehmen."
+                        android:text="@string/help_intro"
                         android:layout_height="wrap_content"
                         android:layout_width="match_parent"
                         android:textSize="15sp"
@@ -66,7 +69,7 @@
 
             <!-- Motivierende Sprüche -->
             <TextView
-                android:text="💪 Ermutigende Worte"
+                android:text="@string/help_words_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textSize="20sp"
@@ -83,7 +86,7 @@
                 android:backgroundTint="@color/card_background">
 
                 <TextView
-                    android:text="✨ Jeder Tag ist eine neue Chance. Du hast schon so viel geschafft!"
+                    android:text="@string/help_words_1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
@@ -101,7 +104,7 @@
                 android:backgroundTint="@color/card_background">
 
                 <TextView
-                    android:text="🌈 Nach dem Regen kommt die Sonne. Deine Gefühle sind vorübergehend, aber deine Stärke ist dauerhaft."
+                    android:text="@string/help_words_2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
@@ -119,7 +122,7 @@
                 android:backgroundTint="@color/card_background">
 
                 <TextView
-                    android:text="🌟 Du bist wichtig. Deine Gefühle sind wichtig. Du verdienst Hilfe und Unterstützung."
+                    android:text="@string/help_words_3"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
@@ -137,7 +140,7 @@
                 android:backgroundTint="@color/card_background">
 
                 <TextView
-                    android:text="💚 Um Hilfe zu bitten ist keine Schwäche, sondern ein Zeichen von Mut und Selbstfürsorge."
+                    android:text="@string/help_words_4"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
@@ -155,7 +158,7 @@
                 android:backgroundTint="@color/card_background">
 
                 <TextView
-                    android:text="🦋 Kleine Schritte sind auch Fortschritte. Sei stolz auf dich, auch für die kleinen Dinge."
+                    android:text="@string/help_words_5"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="16dp"
@@ -166,7 +169,7 @@
 
             <!-- Hilfe-Hotlines -->
             <TextView
-                android:text="📞 Professionelle Hilfe"
+                android:text="@string/help_lines_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textSize="20sp"
@@ -197,6 +200,8 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:text="☎️"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="28sp"
                         android:gravity="center"/>
 
@@ -210,7 +215,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Nummer gegen Kummer"
+                            android:text="@string/help_line_youth"
                             android:textSize="17sp"
                             android:textStyle="bold"
                             android:textColor="@color/primary_text"/>
@@ -218,17 +223,17 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Anonyme Beratung für Kinder, Jugendliche und Eltern"
+                            android:text="@string/help_line_youth_info"
                             android:textSize="13sp"
                             android:textColor="@color/secondary_text"
                             android:layout_marginTop="4dp"/>
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_play"
-                        android:rotation="180"
                         app:tint="#BDBDBD"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -256,6 +261,8 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:text="📞"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="28sp"
                         android:gravity="center"/>
 
@@ -269,7 +276,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="TelefonSeelsorge"
+                            android:text="@string/help_line_seelsorge"
                             android:textSize="17sp"
                             android:textStyle="bold"
                             android:textColor="@color/primary_text"/>
@@ -277,24 +284,24 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Kostenlos und anonym, rund um die Uhr erreichbar"
+                            android:text="@string/help_line_seelsorge_info"
                             android:textSize="13sp"
                             android:textColor="@color/secondary_text"
                             android:layout_marginTop="4dp"/>
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_play"
-                        android:rotation="180"
                         app:tint="#BDBDBD"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Bug Report Bereich -->
             <TextView
-                android:text="🐛 Feedback und Support"
+                android:text="@string/help_feedback_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textSize="20sp"
@@ -332,6 +339,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
                             android:text="🔧"
+                            android:importantForAccessibility="no"
+                            tools:ignore="HardcodedText"
                             android:textSize="24sp"
                             android:gravity="center"/>
                     </com.google.android.material.card.MaterialCardView>
@@ -346,7 +355,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Bug melden"
+                            android:text="@string/help_bug"
                             android:textSize="17sp"
                             android:textStyle="bold"
                             android:textColor="@color/primary_text"/>
@@ -354,13 +363,14 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Hilf uns, die App zu verbessern • hackbert.org"
+                            android:text="@string/help_bug_info"
                             android:textSize="13sp"
                             android:textColor="@color/secondary_text"
                             android:layout_marginTop="4dp"/>
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_menu_send"
@@ -385,7 +395,7 @@
                     android:padding="16dp">
 
                     <TextView
-                        android:text="💡 Deine Privatsphäre ist wichtig"
+                        android:text="@string/help_privacy_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:textSize="14sp"
@@ -394,7 +404,7 @@
                         android:layout_marginBottom="8dp"/>
 
                     <TextView
-                        android:text="Alle Hotlines sind kostenlos, anonym und vertraulich. Du musst deinen Namen nicht nennen."
+                        android:text="@string/help_privacy"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:textSize="13sp"

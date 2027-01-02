@@ -10,7 +10,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:523310743086:android:35aff85d4015889881e9bf",
         "android_client_info": {
-          "package_name": "com.example.meintagebuch"
+          "package_name": "org.hackbert.lovetagebuch"
         }
       },
       "oauth_client": [],

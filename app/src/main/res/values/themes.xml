@@ -1,9 +1,25 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.MeinTagebuch" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- Die Farben der App sind für helle Flächen gemacht. Mit DayNight wurden Dialoge nachts unlesbar. -->
+    <style name="Theme.MeinTagebuch" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/primary_dark</item>
+        <item name="colorPrimaryContainer">@color/accent</item>
+        <item name="colorSurfaceContainerHigh">@color/background</item>
+        <item name="android:windowBackground">@color/background</item>
     </style>
 
-    <style name="Theme.MeinTagebuch" parent="Base.Theme.MeinTagebuch" />
+    <!-- Weiße Symbole und weißer Suchtext auf der pinken Leiste -->
+    <style name="ThemeOverlay.MeinTagebuch.Toolbar" parent="">
+        <item name="colorControlNormal">@color/white</item>
+        <item name="android:textColorPrimary">@color/white</item>
+        <item name="android:textColorHint">#CCFFFFFF</item>
+        <item name="colorControlActivated">@color/white</item>
+        <item name="colorAccent">@color/white</item>
+    </style>
+
+    <style name="ShapeAppearance.MeinTagebuch.Thumb" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
 </resources>

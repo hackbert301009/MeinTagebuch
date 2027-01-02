@@ -10,9 +10,7 @@
 
     <color name="primary_text">#37474F</color>
     <color name="secondary_text">#78909C</color>
-    <color name="date_text">#B0BEC5</color>
 
     <!-- Standard Android Farben -->
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>

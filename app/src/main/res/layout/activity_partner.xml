@@ -2,6 +2,7 @@
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
@@ -12,13 +13,20 @@
         android:elevation="0dp"
         android:background="@color/background">
 
-        <androidx.appcompat.widget.Toolbar
+        <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/partnerToolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@color/background"
             app:titleTextColor="@color/primary_text"
             app:navigationIconTint="@color/primary"/>
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            android:visibility="invisible"/>
 
     </com.google.android.material.appbar.AppBarLayout>
 
@@ -54,13 +62,15 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="💑"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="48sp"
                         android:layout_marginBottom="12dp"/>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Verbindungsstatus"
+                        android:text="@string/partner_connection_status"
                         android:textSize="14sp"
                         android:textColor="@android:color/white"
                         android:alpha="0.85"
@@ -86,13 +96,13 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Aktionen"
+                android:text="@string/partner_actions"
                 android:textSize="20sp"
                 android:textStyle="bold"
                 android:textColor="@color/primary_text"
                 android:layout_marginBottom="16dp"/>
 
-            <!-- Invite Button Card -->
+            <!-- Einladung verschicken -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/inviteButtonCard"
                 android:layout_width="match_parent"
@@ -116,6 +126,74 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:text="✉️"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
+                        android:textSize="32sp"
+                        android:gravity="center"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="16dp">
+
+                        <TextView
+                            android:id="@+id/inviteTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/partner_invite_button"
+                            android:textSize="18sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/primary_text"/>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/partner_invite_info"
+                            android:textSize="13sp"
+                            android:textColor="@color/secondary_text"
+                            android:layout_marginTop="2dp"/>
+                    </LinearLayout>
+
+                    <ImageView
+                        android:contentDescription="@null"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@android:drawable/ic_media_play"
+                        app:tint="#BDBDBD"/>
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Link einfügen, falls er sich nicht von selbst öffnet -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/redeemCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="2dp"
+                android:visibility="gone"
+                tools:visibility="visible"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:backgroundTint="@color/card_background">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="20dp"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:text="🔗"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="32sp"
                         android:gravity="center"/>
 
@@ -129,7 +207,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/partner_invite_button"
+                            android:text="@string/partner_redeem"
                             android:textSize="18sp"
                             android:textStyle="bold"
                             android:textColor="@color/primary_text"/>
@@ -137,28 +215,154 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Erstelle eine Einladung für deinen Partner"
+                            android:text="@string/partner_redeem_info"
                             android:textSize="13sp"
                             android:textColor="@color/secondary_text"
                             android:layout_marginTop="2dp"/>
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_play"
-                        android:rotation="180"
                         app:tint="#BDBDBD"/>
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Versteckter Invite Button für Kompatibilität -->
-            <Button
-                android:id="@+id/inviteButton"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:visibility="gone"/>
+            <!-- Offene Einladung zurückziehen -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/withdrawCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="2dp"
+                android:visibility="gone"
+                tools:visibility="visible"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:backgroundTint="@color/card_background">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="20dp"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:text="↩️"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
+                        android:textSize="32sp"
+                        android:gravity="center"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/partner_withdraw"
+                            android:textSize="18sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/primary_text"/>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/partner_withdraw_info"
+                            android:textSize="13sp"
+                            android:textColor="@color/secondary_text"
+                            android:layout_marginTop="2dp"/>
+                    </LinearLayout>
+
+                    <ImageView
+                        android:contentDescription="@null"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@android:drawable/ic_media_play"
+                        app:tint="#BDBDBD"/>
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Konto sichern oder anmelden -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/accountCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="2dp"
+                android:visibility="gone"
+                tools:visibility="visible"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:backgroundTint="@color/card_background">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="20dp"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:text="🔐"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
+                        android:textSize="32sp"
+                        android:gravity="center"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="16dp">
+
+                        <TextView
+                            android:id="@+id/accountTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/account_secure"
+                            android:textSize="18sp"
+                            android:textStyle="bold"
+                            android:textColor="@color/primary_text"/>
+
+                        <TextView
+                            android:id="@+id/accountInfo"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/account_secure_info"
+                            android:textSize="13sp"
+                            android:textColor="@color/secondary_text"
+                            android:layout_marginTop="2dp"/>
+                    </LinearLayout>
+
+                    <ImageView
+                        android:contentDescription="@null"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@android:drawable/ic_media_play"
+                        app:tint="#BDBDBD"/>
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
 
             <!-- Disconnect Button Card -->
             <com.google.android.material.card.MaterialCardView
@@ -185,6 +389,8 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:text="💔"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="32sp"
                         android:gravity="center"/>
 
@@ -198,7 +404,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Partner trennen"
+                            android:text="@string/partner_disconnect"
                             android:textSize="18sp"
                             android:textStyle="bold"
                             android:textColor="#C62828"/>
@@ -206,29 +412,22 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Verbindung beenden und Daten löschen"
+                            android:text="@string/partner_disconnect_info"
                             android:textSize="13sp"
                             android:textColor="#D32F2F"
                             android:layout_marginTop="2dp"/>
                     </LinearLayout>
 
                     <ImageView
+                        android:contentDescription="@null"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@android:drawable/ic_media_play"
-                        android:rotation="180"
                         app:tint="#E57373"/>
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Versteckter Disconnect Button für Kompatibilität -->
-            <Button
-                android:id="@+id/disconnectPartnerButton"
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:visibility="gone"
-                android:enabled="false"/>
 
             <!-- Info Card -->
             <com.google.android.material.card.MaterialCardView
@@ -243,6 +442,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:baselineAligned="false"
                     android:orientation="horizontal"
                     android:padding="16dp">
 
@@ -250,6 +450,8 @@
                         android:layout_width="32dp"
                         android:layout_height="32dp"
                         android:text="⚠️"
+                        android:importantForAccessibility="no"
+                        tools:ignore="HardcodedText"
                         android:textSize="24sp"
                         android:gravity="center"
                         android:layout_marginEnd="12dp"/>
@@ -258,7 +460,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Beim Trennen werden alle gemeinsamen Tagebuch-Einträge unwiderruflich gelöscht. Diese Aktion kann nicht rückgängig gemacht werden."
+                        android:text="@string/partner_disconnect_note"
                         android:textSize="13sp"
                         android:textColor="#F57F17"
                         android:lineSpacingExtra="2dp"/>

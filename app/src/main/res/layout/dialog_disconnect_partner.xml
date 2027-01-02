@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -9,7 +10,7 @@
         android:id="@+id/disconnectTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Partner trennen?"
+        android:text="@string/disconnect_title"
         android:textSize="20sp"
         android:textStyle="bold"
         android:textColor="@android:color/holo_red_dark"
@@ -19,7 +20,7 @@
         android:id="@+id/disconnectMessage"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Möchtest du die Verbindung wirklich trennen?"
+        tools:text="Möchtest du die Verbindung wirklich trennen?"
         android:textSize="16sp"
         android:layout_marginBottom="24dp"
         android:lineSpacingMultiplier="1.2"/>
@@ -34,15 +35,15 @@
             android:id="@+id/cancelDisconnectButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Abbrechen"
+            android:text="@string/invite_cancel_button"
             android:layout_marginEnd="8dp"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"/>
+            style="@style/Widget.Material3.Button.OutlinedButton"/>
 
         <Button
             android:id="@+id/confirmDisconnectButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Trennen"
+            android:text="@string/disconnect_confirm"
             android:backgroundTint="@android:color/holo_red_dark"/>
 
     </LinearLayout>
