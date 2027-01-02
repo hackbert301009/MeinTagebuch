@@ -2,6 +2,7 @@ package org.hackbert.lovetagebuch
 
 import android.content.Context
 import android.os.Looper
+import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
@@ -13,12 +14,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import org.hackbert.lovetagebuch.backup.AutoBackup
 import org.hackbert.lovetagebuch.data.AppDatabase
 import org.hackbert.lovetagebuch.remote.Remote
 import org.hackbert.lovetagebuch.sync.FakeRemote
 import org.hackbert.lovetagebuch.sync.FakeServer
 import org.hackbert.lovetagebuch.ui.Unlocker
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 import java.lang.reflect.Modifier
 
 /** Die echte App mit Datenbank im Speicher und einem nachgebauten Server. */
@@ -27,6 +30,8 @@ class TestApp : App() {
     override val db: AppDatabase by lazy { memoryDatabase() }
     override val remote: Remote by lazy { FakeRemote(server) }
 
+    /** Echte Ordner statt der Ordnerauswahl von Android. */
+    override val autoBackup by lazy { AutoBackup(this, backup, preferences) { DocumentFile.fromFile(File(it.path!!)) } }
     override val unlocker = FakeUnlocker()
 
     override fun onCreate() {

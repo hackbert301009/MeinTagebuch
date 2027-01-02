@@ -2,10 +2,13 @@ package org.hackbert.lovetagebuch.ui
 
 import android.Manifest
 import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.view.WindowManager
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.RatingBar
 import android.widget.TextView
@@ -17,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -26,7 +30,10 @@ import org.hackbert.lovetagebuch.BuildConfig
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.data.DiaryEntry
 import org.hackbert.lovetagebuch.data.PRIVATE_SPACE
+import org.hackbert.lovetagebuch.daily.ThoughtWidget
 import org.hackbert.lovetagebuch.data.SpaceStatus
+import org.hackbert.lovetagebuch.data.SpecialDay
+import org.hackbert.lovetagebuch.data.SpecialKind
 import org.hackbert.lovetagebuch.data.startMillis
 import org.hackbert.lovetagebuch.sync.CoupleRepository
 import org.hackbert.lovetagebuch.sync.FakeRemote
@@ -37,6 +44,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -47,6 +55,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.InputStream
 import java.time.Duration
 import java.time.LocalDate
 
@@ -54,6 +65,9 @@ import java.time.LocalDate
 class ScreensTest {
     private val app = testApp
     private val tom = Phone(FakeRemote(app.server))
+
+    @Before
+    fun setUp() = WorkManagerTestInitHelper.initializeTestWorkManager(app)
 
     @After
     fun tearDown() {
@@ -146,6 +160,7 @@ class ScreensTest {
             R.id.statisticsCard to StatisticsActivity::class,
             R.id.diaryCard to DiaryListActivity::class,
             R.id.photosCard to PhotoGalleryActivity::class,
+            R.id.daysCard to SpecialDaysActivity::class,
             R.id.partnerCard to PartnerActivity::class,
             R.id.hilfeCard to HilfeActivity::class,
             R.id.ueberMichCard to UeberMichActivity::class
@@ -417,6 +432,190 @@ class ScreensTest {
         assertFalse(main.view<View>(R.id.memoryCard).isVisible)
     }
 
+    // --- Fotos im Eintrag ---
+
+    private fun image(name: String): Uri = "content://test/$name".toUri().also {
+        shadowOf(app.contentResolver).registerInputStreamSupplier(it) { ByteArrayInputStream(byteArrayOf(1, 2, 3)) }
+    }
+
+    private fun answer(activity: Activity, result: Intent) {
+        val started = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(started.intent, Activity.RESULT_OK, result)
+    }
+
+    private fun pick(vararg uris: Uri) = Intent().apply {
+        clipData = ClipData.newRawUri(null, uris.first()).also { clip -> uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
+    }
+
+    @Test
+    fun fotosGehoerenZumEintrag() {
+        connect()
+        on<DiaryListActivity> { _, activity ->
+            activity.tap(R.id.addDiaryButton)
+            val form = waitForDialog("Mit Tom teilen")
+            val strip: RecyclerView = form.findViewById(R.id.entryPhotoStrip)
+            val info: View = form.findViewById(R.id.entryPhotoInfo)
+            assertFalse(strip.isVisible || info.isVisible)
+            form.findViewById<EditText>(R.id.entryEditText).append("Am See")
+            form.findViewById<View>(R.id.entryAddPhoto).performClick()
+            val broken = "content://test/weg".toUri()
+            shadowOf(app.contentResolver).registerInputStreamSupplier(broken) {
+                object : InputStream() {
+                    override fun read() = throw FileNotFoundException("weg")
+                }
+            }
+            answer(activity, pick(image("a"), image("b"), broken))
+            waitFor("zwei Bilder") { strip.adapter!!.itemCount == 2 && info.isVisible }
+            waitFor("Hinweis auf das dritte") { ShadowToast.getTextOfLatestToast() == "Das Bild ließ sich nicht laden. Versuch es mit einem anderen." }
+            form.findViewById<CompoundButton>(R.id.shareSwitch).performClick()
+            assertFalse("Ohne Teilen kein Hinweis", info.isVisible)
+            assertEquals("Erst mit dem Speichern", 0, runBlocking { app.photos.photos.first().size })
+            form.tap("Speichern")
+            waitFor("gespeichert") { entries().singleOrNull()?.photos?.size == 2 }
+            waitFor("zu sehen") { activity.cards.allViews().any { it.id == R.id.entryPhotos && it.isVisible } }
+        }
+        // Herausnehmen wirkt erst beim Speichern und löscht das Bild nicht.
+        on<DiaryListActivity> { _, activity ->
+            EntryDialogFragment.show(activity, entries().single().entry.id)
+            val form = waitForDialog("Eintrag bearbeiten")
+            val strip: RecyclerView = form.findViewById(R.id.entryPhotoStrip)
+            waitFor("geladen") { strip.adapter!!.itemCount == 2 }
+            waitFor("gezeichnet") { strip.childCount == 2 }
+            strip.getChildAt(0).findViewById<View>(R.id.thumbRemove).performClick()
+            waitFor("eins") { strip.adapter!!.itemCount == 1 }
+            assertEquals(2, entries().single().photos.size)
+            form.tap("Speichern")
+            waitFor("gelöst") { entries().single().photos.size == 1 }
+            assertEquals(2, runBlocking { app.photos.photos.first().size })
+        }
+    }
+
+    // --- Besondere Tage ---
+
+    @Test
+    fun besondererTagErscheintAufDerStartseite() {
+        on<MainActivity> { _, main ->
+            waitFor("leer") { main.text(R.id.daysSubtitle) == "Jahrestag, Geburtstag und mehr" }
+        }
+        val since = LocalDate.now().minusDays(400)
+        on<SpecialDaysActivity> { scenario, first ->
+            waitFor("leer") { first.view<View>(R.id.emptyText).isVisible }
+            first.tap(R.id.addDayButton)
+            var form = waitForDialog("Besonderen Tag eintragen")
+            form.tap("Speichern")
+            assertTrue("Ohne Datum geht die Auswahl auf", form.isShowing)
+            first.supportFragmentManager.executePendingTransactions()
+            fun picker(activity: SpecialDaysActivity) = activity.supportFragmentManager.fragments
+                .flatMap { it.childFragmentManager.fragments }.filterIsInstance<MaterialDatePicker<*>>().single()
+            waitFor("Kalender") { picker(first).dialog?.isShowing == true }
+            // Heute ist vorausgewählt. Nach dem Drehen muss die Bestätigung noch ankommen.
+            scenario.recreate()
+            lateinit var activity: SpecialDaysActivity
+            scenario.onActivity { activity = it }
+            waitFor("Kalender") { picker(activity).dialog?.isShowing == true }
+            picker(activity).requireView().findViewById<View>(com.google.android.material.R.id.confirm_button).performClick()
+            val fragment = activity.supportFragmentManager.fragments.filterIsInstance<SpecialDayDialogFragment>().single()
+            form = fragment.requireDialog()
+            waitFor("übernommen") { form.findViewById<TextView>(R.id.dayDateButton).text != "Datum wählen" }
+            form.tap("Speichern")
+            waitFor("gespeichert") { runBlocking { app.db.specialDays().all().size } == 1 }
+            waitFor("Liste") { activity.view<RecyclerView>(R.id.daysRecyclerView).shows("Heute! 🎉") }
+
+            val day = runBlocking { app.db.specialDays().all().single() }
+            runBlocking { app.specialDays.save(day.copy(epochDay = since.toEpochDay(), yearly = false)) }
+            waitFor("gezählt") { activity.view<RecyclerView>(R.id.daysRecyclerView).shows("Seit 400 Tagen zusammen") }
+        }
+        runBlocking {
+            app.specialDays.save(SpecialDay(kind = SpecialKind.BIRTHDAY, title = "Tom", epochDay = LocalDate.now().plusDays(3).toEpochDay()))
+        }
+        on<MainActivity> { _, main ->
+            waitFor("Zeile") { main.text(R.id.daysSubtitle) == "Seit 400 Tagen zusammen · Noch 3 Tage: Tom" }
+        }
+    }
+
+    @Test
+    fun erinnerungBrauchtErlaubnisUndLoeschenFragtNach() {
+        runBlocking { app.specialDays.save(SpecialDay(id = "x", kind = SpecialKind.BIRTHDAY, title = "Tom", epochDay = 10_000)) }
+        on<SpecialDaysActivity> { _, activity ->
+            SpecialDayDialogFragment.show(activity, "x")
+            val form = waitForDialog("Besonderen Tag ändern")
+            waitFor("geladen") { form.findViewById<EditText>(R.id.dayTitleInput).text.toString() == "Tom" }
+            val remind: CompoundButton = form.findViewById(R.id.dayRemind)
+            remind.performClick()
+            val asked = shadowOf(activity).lastRequestedPermission
+            assertEquals(Manifest.permission.POST_NOTIFICATIONS, asked.requestedPermissions.single())
+            activity.onRequestPermissionsResult(
+                asked.requestCode, asked.requestedPermissions, intArrayOf(android.content.pm.PackageManager.PERMISSION_DENIED)
+            )
+            assertFalse("Ohne Erlaubnis wäre die Glocke gelogen", remind.isChecked)
+            form.tap("Abbrechen")
+
+            val list: RecyclerView = activity.view(R.id.daysRecyclerView)
+            waitFor("Liste") { list.childCount == 1 }
+            list.getChildAt(0).performClick()
+            val menu = waitForDialog("Löschen") as androidx.appcompat.app.AlertDialog
+            menu.listView.performItemClick(menu.listView.getChildAt(1), 1, 1)
+            waitForDialog("„Tom“ löschen?").tap("Löschen")
+            waitFor("weg") { activity.view<View>(R.id.emptyText).isVisible }
+        }
+    }
+
+    // --- Automatische Sicherung ---
+
+    @Test
+    fun automatischeSicherungEinrichtenUndAusschalten() {
+        runBlocking { app.diary.create("wichtig", shared = false) }
+        val folder = File(app.cacheDir, "ordner").apply { mkdirs() }
+        on<SettingsActivity> { _, activity ->
+            waitFor("aus") { activity.text(R.id.autoBackupInfo) == "Jede Woche in einen Ordner deiner Wahl" }
+            activity.tap(R.id.autoBackupCard)
+            waitForDialog("nicht verschlüsselt").tap("Ordner wählen")
+            answer(activity, Intent().setData(Uri.fromFile(folder)))
+            waitForDialog("Gesichert: 1 Eintrag").tap("OK")
+            assertEquals(1, folder.list()!!.size)
+            waitFor("Stand") { activity.text(R.id.autoBackupInfo).startsWith("Zuletzt gesichert: ") }
+            folder.deleteRecursively()
+            fun choose(index: Int) {
+                activity.tap(R.id.autoBackupCard)
+                val menu = waitForDialog("Jetzt sichern") as androidx.appcompat.app.AlertDialog
+                menu.listView.performItemClick(menu.listView.getChildAt(index), index, index.toLong())
+            }
+            choose(0)
+            waitForDialog("Der Ordner ist nicht erreichbar").tap("OK")
+            waitFor("Warnung") { activity.text(R.id.autoBackupInfo).startsWith("⚠️") }
+            choose(2)
+            waitFor("aus") { activity.text(R.id.autoBackupInfo) == "Jede Woche in einen Ordner deiner Wahl" }
+            assertFalse(app.autoBackup.isOn)
+        }
+    }
+
+    @Test
+    fun glockeVersprichtNichtsOhneErlaubnis() {
+        runBlocking { app.specialDays.save(SpecialDay(id = "x", kind = SpecialKind.BIRTHDAY, title = "Tom", epochDay = 10_000, remind = true)) }
+        on<SpecialDaysActivity> { _, activity ->
+            waitFor("stumm") { activity.view<RecyclerView>(R.id.daysRecyclerView).shows("Tom 🔕") }
+            SpecialDayDialogFragment.show(activity, "x")
+            val form = waitForDialog("Besonderen Tag ändern")
+            waitFor("geladen") { form.findViewById<EditText>(R.id.dayTitleInput).text.toString() == "Tom" }
+            assertFalse(form.findViewById<CompoundButton>(R.id.dayRemind).isChecked)
+        }
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        on<SpecialDaysActivity> { _, activity ->
+            waitFor("an") { activity.view<RecyclerView>(R.id.daysRecyclerView).shows("Tom 🔔") }
+        }
+    }
+
+    @Test
+    fun widgetLaesstSichAusDenEinstellungenHinzufuegen() {
+        on<SettingsActivity> { _, activity -> assertFalse("Kann der Startbildschirm nicht", activity.view<View>(R.id.widgetCard).isVisible) }
+        shadowOf(AppWidgetManager.getInstance(app)).setRequestPinAppWidgetSupported(true)
+        on<SettingsActivity> { _, activity ->
+            assertTrue(activity.view<View>(R.id.widgetCard).isVisible)
+            activity.tap(R.id.widgetCard)
+            assertTrue(ThoughtWidget.isUsed(app))
+        }
+    }
+
     // --- App-Sperre ---
 
     /** Auf dem Handy erledigt das beim Start ein ContentProvider aus dem Manifest, den Robolectric auslässt. */
@@ -484,7 +683,7 @@ class ScreensTest {
     fun jederBildschirmIstNachDemStartGesperrt() {
         app.preferences.appLock = true
         listOf(
-            MainActivity::class, DiaryListActivity::class, PhotoGalleryActivity::class, StatisticsActivity::class,
+            MainActivity::class, DiaryListActivity::class, PhotoGalleryActivity::class, StatisticsActivity::class, SpecialDaysActivity::class,
             PartnerActivity::class, SettingsActivity::class, HilfeActivity::class, UeberMichActivity::class
         ).forEach { screen ->
             ActivityScenario.launch<AppCompatActivity>(Intent(app, screen.java)).use { scenario ->

@@ -126,6 +126,55 @@ class BackupManagerTest {
     }
 
     @Test
+    fun fotosBleibenBeiIhremEintragUndEntwuerfeDraussen() = runApp {
+        val old = Device("alt")
+        old.db.spaces().save(couple)
+        old.db.diary().save(DiaryEntry("privat", text = "privat", createdAt = 1))
+        old.db.diary().save(DiaryEntry("geteilt", "paar", true, "geteilt", 2, syncState = SyncState.SYNCED))
+        suspend fun photo(owner: String?, byte: Byte) = old.photos.add(owner) { byteArrayOf(byte).inputStream() }.id
+        val p1 = photo("privat", 1)
+        val p2 = photo("geteilt", 2)
+        photo(Photo.draftOwner(null), 3)
+        val file = old.export()
+
+        val fresh = Device("neu")
+        assertEquals(BackupManager.Summary(2, 2), fresh.import(file))
+        fun photosOf(items: List<DiaryItem>) = items.associate { it.entry.text to it.photos.map { photo -> photo.id } }
+        assertEquals(mapOf("privat" to listOf(p1), "geteilt" to listOf(p2)), photosOf(fresh.diary.items.first()))
+
+        // Verbunden, aber auf dem Server gelöscht: Der Eintrag kommt privat zurück, sein Foto mit ihm.
+        val connected = Device("verbunden")
+        connected.db.spaces().save(couple)
+        connected.import(file)
+        assertEquals(mapOf("privat" to listOf(p1), "geteilt" to listOf(p2)), photosOf(connected.diary.items.first()))
+        assertTrue(connected.diary.items.first().all { it.isPrivate })
+    }
+
+    @Test
+    fun besondereTageKommenMitUndAlteSicherungenGehenWeiter() = runApp {
+        val old = Device("alt")
+        val day = SpecialDay("tag", SpecialKind.BIRTHDAY, "Tom 🎂", epochDay = 20_000, yearly = false, remind = true)
+        old.db.specialDays().save(day)
+        val file = old.export()
+        val device = Device("neu")
+        assertEquals(BackupManager.Summary(0, 0, 1), device.import(file))
+        assertEquals(listOf(day), device.db.specialDays().all())
+        device.db.specialDays().save(day.copy(title = "geändert"))
+        assertTrue(device.import(file).isEmpty)
+        assertEquals("geändert", device.db.specialDays().all().single().title)
+
+        val before = """{"format":1,"connections":[],"entries":[],"thoughts":[],
+            "photos":[{"id":"x","description":"alt","createdAt":1}]}"""
+        assertEquals(BackupManager.Summary(0, 1), device.import(zip("data.json" to before, "photos/x.img" to "bild")))
+        try {
+            device.import(zip("data.json" to """{"format":1,"connections":[],"entries":[],"thoughts":[],"photos":[],
+                "days":[{"id":"y","kind":"OTHER","title":"","date":"gestern","yearly":true,"remind":false}]}"""))
+            fail("Angenommen")
+        } catch (_: InvalidBackupException) {
+        }
+    }
+
+    @Test
     fun fremdeOderKaputteDateienAendernNichts() = runApp {
         val good = Device("alt").fill()
         val device = Device("neu")

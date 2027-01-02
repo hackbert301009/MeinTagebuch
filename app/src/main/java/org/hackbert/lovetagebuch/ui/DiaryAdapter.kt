@@ -5,16 +5,23 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.data.DiaryItem
+import org.hackbert.lovetagebuch.data.Photo
 import org.hackbert.lovetagebuch.data.SyncState
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-class DiaryAdapter(private val onClick: (DiaryItem) -> Unit) :
+class DiaryAdapter(
+    private val fileOf: (Photo) -> File,
+    private val onPhotoClick: (Photo) -> Unit,
+    private val onClick: (DiaryItem) -> Unit
+) :
     ListAdapter<DiaryItem, DiaryAdapter.ViewHolder>(Diff) {
 
     /** Ohne Partner ist alles privat, dann wäre der Hinweis an jedem Eintrag nur Lärm. */
@@ -36,6 +43,9 @@ class DiaryAdapter(private val onClick: (DiaryItem) -> Unit) :
         private val date: TextView = view.findViewById(R.id.entryDate)
         private val author: TextView = view.findViewById(R.id.entryAuthor)
 
+        private val photos: RecyclerView = view.findViewById(R.id.entryPhotos)
+        private val photoAdapter = PhotoStripAdapter(fileOf, onPhotoClick).also { photos.adapter = it }
+
         fun bind(item: DiaryItem) {
             val context = itemView.context
             text.text = item.entry.text
@@ -46,6 +56,9 @@ class DiaryAdapter(private val onClick: (DiaryItem) -> Unit) :
                 context.getString(R.string.diary_private).takeIf { showPrivateLabel && item.isPrivate },
                 context.getString(R.string.diary_waiting).takeIf { item.entry.syncState == SyncState.PENDING }
             ).joinToString(" · ")
+
+            photos.isVisible = item.photos.isNotEmpty()
+            photoAdapter.submitList(item.photos.sortedBy { it.createdAt })
 
             itemView.setOnClickListener { onClick(item) }
             itemView.isClickable = item.entry.isMine

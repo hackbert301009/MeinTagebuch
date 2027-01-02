@@ -12,6 +12,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -30,7 +32,9 @@ class BackupManager(
     private val preferences: Preferences,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    data class Summary(val entries: Int, val photos: Int)
+    data class Summary(val entries: Int, val photos: Int, val days: Int = 0) {
+        val isEmpty get() = entries + photos + days == 0
+    }
 
     private val mutex = Mutex()
 
@@ -39,9 +43,9 @@ class BackupManager(
         mutex.withLock {
             val output = open() ?: throw FileNotFoundException()
             val content = db.withTransaction {
-                Content(db.spaces().all(), db.diary().all(), db.thoughts().all(), db.photos().all())
+                Content(db.spaces().all(), db.diary().all(), db.thoughts().all(), db.photos().all(), db.specialDays().all())
             }
-            val present = content.photos.filter { photos.file(it).isFile }
+            val present = content.photos.filter { !it.isDraft && photos.file(it).isFile }
             ZipOutputStream(output.buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry(DATA))
                 zip.write(content.copy(photos = present).toJson().toString(2).toByteArray())
@@ -52,7 +56,7 @@ class BackupManager(
                     zip.closeEntry()
                 }
             }
-            Summary(content.entries.size, present.size)
+            Summary(content.entries.size, present.size, content.days.size)
         }
     }
 
@@ -115,16 +119,24 @@ class BackupManager(
                 File(temp, photo.id).copyTo(target, overwrite = true)
                 added += target
             }
-            val entries = db.withTransaction {
+            return db.withTransaction {
                 val currentId = db.spaces().current()?.id
                 content.spaces.forEach { if (db.spaces().get(it.id) == null) db.spaces().save(it) }
                 content.thoughts.forEach { db.thoughts().insert(it) }
-                newPhotos.forEach { db.photos().save(it) }
-                content.entries.count { restoreEntry(it, currentId) }
+                val days = content.days.count { db.specialDays().insert(it) != -1L }
+                val entries = content.entries.count { restoreEntry(it, currentId) }
+                newPhotos.forEach { photo ->
+                    // Kam der Eintrag unter neuer Kennung zurück, gehören seine Bilder dorthin.
+                    val moved = photo.entryId?.takeIf { db.diary().get(it) == null }?.let(::privateId)
+                        ?.takeIf { db.diary().get(it) != null }
+                    db.photos().save(if (moved == null) photo else photo.copy(entryId = moved))
+                }
+                Summary(entries, newPhotos.size, days)
+            }.also {
+                // Erst wenn alles andere geklappt hat: Einstellungen lassen sich nicht zurückrollen.
+                if (preferences.myName.isBlank()) preferences.myName = root.optString("myName")
+                if (preferences.aboutMe.isBlank()) preferences.aboutMe = root.optString("aboutMe")
             }
-            if (preferences.myName.isBlank()) preferences.myName = root.optString("myName")
-            if (preferences.aboutMe.isBlank()) preferences.aboutMe = root.optString("aboutMe")
-            return Summary(entries, newPhotos.size)
         } catch (e: Exception) {
             added.forEach { it.delete() }
             throw e
@@ -133,8 +145,7 @@ class BackupManager(
 
     private suspend fun restoreEntry(entry: DiaryEntry, currentSpaceId: String?): Boolean {
         val local = db.diary().get(entry.id)
-        // Immer dieselbe neue Kennung, sonst entstünde bei jedem Einlesen eine weitere Kopie.
-        val privateId = UUID.nameUUIDFromBytes("privat:${entry.id}".toByteArray()).toString()
+        val privateId = privateId(entry.id)
         val restored = when {
             local == null && entry.spaceId != currentSpaceId -> entry
             // Einträge der bestehenden Verbindung liefert der Server. Fehlt ein eigener dort, wurde er
@@ -149,11 +160,15 @@ class BackupManager(
         return true
     }
 
+    /** Immer dieselbe neue Kennung, sonst entstünde bei jedem Einlesen eine weitere Kopie. */
+    private fun privateId(entryId: String) = UUID.nameUUIDFromBytes("privat:$entryId".toByteArray()).toString()
+
     private data class Content(
         val spaces: List<Space>,
         val entries: List<DiaryEntry>,
         val thoughts: List<Thought>,
-        val photos: List<Photo>
+        val photos: List<Photo>,
+        val days: List<SpecialDay>
     ) {
         companion object
     }
@@ -171,7 +186,14 @@ class BackupManager(
         .put("thoughts", thoughts.toArray {
             put("id", it.id).put("connection", it.spaceId).put("mine", it.isMine).put("createdAt", it.createdAt)
         })
-        .put("photos", photos.toArray { put("id", it.id).put("description", it.description).put("createdAt", it.createdAt) })
+        .put("photos", photos.toArray {
+            put("id", it.id).put("description", it.description).put("createdAt", it.createdAt)
+            if (it.entryId != null) put("entry", it.entryId)
+        })
+        .put("days", days.toArray {
+            put("id", it.id).put("kind", it.kind.name).put("title", it.title).put("date", LocalDate.ofEpochDay(it.epochDay).toString())
+                .put("yearly", it.yearly).put("remind", it.remind)
+        })
 
     private fun Content.Companion.fromJson(root: JSONObject) = Content(
         spaces = root.list("connections") {
@@ -198,7 +220,21 @@ class BackupManager(
         },
         photos = root.list("photos") {
             val id = it.id()
-            Photo(id, id + PHOTO_SUFFIX, it.getString("description"), it.getLong("createdAt"))
+            Photo(
+                id, id + PHOTO_SUFFIX, it.getString("description"), it.getLong("createdAt"),
+                entryId = if (it.has("entry")) it.id("entry") else null
+            )
+        },
+        // Ältere Sicherungen kennen noch keine besonderen Tage.
+        days = if (!root.has("days")) emptyList() else root.list("days") {
+            SpecialDay(
+                id = it.id(),
+                kind = SpecialKind.entries.find { kind -> kind.name == it.getString("kind") } ?: SpecialKind.OTHER,
+                title = it.getString("title").take(SpecialDayRepository.MAX_TITLE),
+                epochDay = it.date("date"),
+                yearly = it.getBoolean("yearly"),
+                remind = it.getBoolean("remind")
+            )
         }
     )
 
@@ -212,6 +248,12 @@ class BackupManager(
 
     private fun JSONObject.id(key: String = "id"): String =
         getString(key).also { if (!it.matches(ID)) throw InvalidBackupException() }
+
+    private fun JSONObject.date(key: String): Long = try {
+        LocalDate.parse(getString(key)).toEpochDay()
+    } catch (e: DateTimeParseException) {
+        throw InvalidBackupException(e)
+    }
 
     companion object {
         const val FORMAT = 1

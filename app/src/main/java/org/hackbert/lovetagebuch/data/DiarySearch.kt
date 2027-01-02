@@ -17,9 +17,12 @@ object DiarySearch {
         val to = day?.plusDays(1)?.startMillis() ?: Long.MAX_VALUE
         return items.filter { item ->
             item.entry.createdAt in from until to &&
-                (words.isEmpty() || fold(item.entry.text).let { text -> words.all { it in text } })
+                (words.isEmpty() || fold(item.searchText()).let { text -> words.all { it in text } })
         }
     }
+
+    private fun DiaryItem.searchText() =
+        if (photos.isEmpty()) entry.text else photos.joinToString(" ", entry.text + " ") { it.description }
 
     /** „Grüße“, „GRÜSSE“ und „grusse“ werden gleich. */
     private fun fold(text: String): String =

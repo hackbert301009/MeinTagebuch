@@ -83,8 +83,24 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
+            android:name=".ui.SpecialDaysActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+        <activity
             android:name=".ui.LockActivity"
             android:exported="false" />
+
+        <receiver
+            android:name=".daily.ThoughtWidget"
+            android:exported="false"
+            android:label="@string/thought_button">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_thought_info" />
+        </receiver>
 
         <!-- Merkt sich die gewählte Sprache auf Geräten vor Android 13 -->
         <service

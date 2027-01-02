@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -43,6 +44,7 @@ interface DiaryDao {
     @Query("SELECT * FROM entries WHERE id = :id")
     suspend fun get(id: String): DiaryEntry?
 
+    @Transaction
     @Query(
         """
         SELECT entries.*, spaces.partnerName AS partnerName FROM entries
@@ -123,12 +125,49 @@ interface PhotoDao {
     @Query("SELECT * FROM photos WHERE id = :id")
     suspend fun get(id: String): Photo?
 
-    @Query("SELECT * FROM photos ORDER BY createdAt DESC, id")
-    fun observeAll(): Flow<List<Photo>>
+    /** Ohne Bilder, die an einem noch nicht gespeicherten Eintrag hängen. */
+    @Query(
+        """
+        SELECT * FROM photos WHERE entryId IS NULL OR entryId NOT LIKE 'draft:%'
+        OR (entryId != 'draft:new' AND substr(entryId, 7) NOT IN (SELECT id FROM entries))
+        ORDER BY createdAt DESC, id
+        """
+    )
+    fun observeGallery(): Flow<List<Photo>>
+
+    @Query("SELECT * FROM photos WHERE entryId IN (:owners) ORDER BY createdAt, id")
+    fun observeOwnedBy(owners: List<String>): Flow<List<Photo>>
+
+    @Query("UPDATE photos SET entryId = :to WHERE entryId = :from")
+    suspend fun move(from: String, to: String?)
+
+    @Query("UPDATE photos SET entryId = NULL WHERE id IN (:ids)")
+    suspend fun detach(ids: List<String>)
 
     @Query("SELECT * FROM photos ORDER BY createdAt")
     suspend fun all(): List<Photo>
 
     @Query("DELETE FROM photos WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface SpecialDayDao {
+    @Upsert
+    suspend fun save(day: SpecialDay)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(day: SpecialDay): Long
+
+    @Query("SELECT * FROM special_days WHERE id = :id")
+    suspend fun get(id: String): SpecialDay?
+
+    @Query("SELECT * FROM special_days")
+    fun observeAll(): Flow<List<SpecialDay>>
+
+    @Query("SELECT * FROM special_days ORDER BY epochDay, id")
+    suspend fun all(): List<SpecialDay>
+
+    @Query("DELETE FROM special_days WHERE id = :id")
     suspend fun delete(id: String)
 }

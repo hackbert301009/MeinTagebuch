@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.app
+import org.hackbert.lovetagebuch.daily.Notifier
 import org.hackbert.lovetagebuch.data.Memory
 import org.hackbert.lovetagebuch.data.SpaceStatus
-import org.hackbert.lovetagebuch.sync.ThoughtNotifier
 
 class MainActivity : BaseActivity(R.color.primary_dark) {
 
@@ -54,6 +54,10 @@ class MainActivity : BaseActivity(R.color.primary_dark) {
         open(R.id.settingsButton, SettingsActivity::class.java)
         open(R.id.statisticsCard, StatisticsActivity::class.java)
         open(R.id.diaryCard, DiaryListActivity::class.java)
+        val daysText: TextView = findViewById(R.id.daysSubtitle)
+        app.specialDays.days.show { daysText.text = summary(this, it) ?: getString(R.string.days_subtitle) }
+
+        open(R.id.daysCard, SpecialDaysActivity::class.java)
         open(R.id.photosCard, PhotoGalleryActivity::class.java)
         open(R.id.partnerCard, PartnerActivity::class.java)
         open(R.id.hilfeCard, HilfeActivity::class.java)
@@ -75,7 +79,7 @@ class MainActivity : BaseActivity(R.color.primary_dark) {
 
     /** Erst fragen, wenn es einen Grund gibt: Jetzt kann jemand an einen denken. */
     private fun offerNotifications() {
-        if (app.preferences.askedForNotifications || !ThoughtNotifier.needsPermission(this)) return
+        if (app.preferences.askedForNotifications || !Notifier.needsPermission(this)) return
         app.preferences.askedForNotifications = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             askForNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)

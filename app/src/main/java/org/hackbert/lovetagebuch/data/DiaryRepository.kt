@@ -20,7 +20,8 @@ class DiaryRepository(
 
     suspend fun get(id: String): DiaryEntry? = diary.get(id)?.takeUnless { it.deleted }
 
-    suspend fun create(text: String, shared: Boolean): DiaryEntry = db.withTransaction {
+    /** @param draftOf Entwurf, dessen Fotos der Eintrag übernimmt: [Photo.draftOwner] */
+    suspend fun create(text: String, shared: Boolean, draftOf: String? = null): DiaryEntry = db.withTransaction {
         val now = clock()
         val space = if (shared) activeSpaceId() else null
         DiaryEntry(
@@ -28,14 +29,22 @@ class DiaryRepository(
             text = text.clean(),
             createdAt = now,
             syncState = if (space == null) SyncState.LOCAL else SyncState.PENDING
-        ).also { diary.save(it) }
+        ).also {
+            diary.save(it)
+            if (draftOf != null) db.photos().move(draftOf, it.id)
+        }
     }
 
     /**
      * Ein privater Eintrag kann geteilt werden. Umgekehrt nicht: Der Partner hat ihn dann schon gelesen.
      * @return false, wenn es den eigenen Eintrag nicht mehr gibt
      */
-    suspend fun update(id: String, text: String, share: Boolean = false): Boolean = db.withTransaction {
+    suspend fun update(
+        id: String,
+        text: String,
+        share: Boolean = false,
+        removedPhotos: Collection<String> = emptyList()
+    ): Boolean = db.withTransaction {
         val old = diary.get(id) ?: return@withTransaction false
         if (!old.isMine || old.deleted) return@withTransaction false
         val active = activeSpaceId()
@@ -48,10 +57,12 @@ class DiaryRepository(
                 syncState = stateFor(spaceId, active)
             )
         )
+        db.photos().move(Photo.draftOwner(id), id)
+        db.photos().detach(removedPhotos.toList())
         true
     }
 
-    /** Gibt den alten Stand zurück, damit sich das Löschen rückgängig machen lässt. */
+    /** Fotos bleiben in der Galerie. Gibt den alten Stand zurück, damit sich das Löschen rückgängig machen lässt. */
     suspend fun delete(id: String): DiaryEntry? = db.withTransaction {
         val old = diary.get(id) ?: return@withTransaction null
         if (!old.isMine || old.deleted) return@withTransaction null
@@ -62,6 +73,7 @@ class DiaryRepository(
         } else {
             diary.delete(id)
         }
+        db.photos().move(Photo.draftOwner(id), null)
         old
     }
 

@@ -4,6 +4,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import java.util.UUID
 
 /** Bereich für alles, was dieses Gerät nie verlässt. */
@@ -62,7 +63,9 @@ data class DiaryEntry(
 /** Eintrag samt Name der anderen Person, wie ihn die Liste braucht. */
 data class DiaryItem(
     @Embedded val entry: DiaryEntry,
-    val partnerName: String?
+    val partnerName: String?,
+    @Relation(parentColumn = "id", entityColumn = "entryId")
+    val photos: List<Photo> = emptyList()
 ) {
     val isPrivate get() = entry.spaceId == PRIVATE_SPACE
 }
@@ -76,11 +79,37 @@ data class Thought(
     val syncState: SyncState = SyncState.LOCAL
 )
 
-@Entity(tableName = "photos", indices = [Index("createdAt")])
+@Entity(tableName = "photos", indices = [Index("createdAt"), Index("entryId")])
 data class Photo(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
     /** Nur der Dateiname. Der Ordner kann sich bei Umzug oder Wiederherstellung ändern. */
     val fileName: String,
     val description: String = "",
-    val createdAt: Long
+    val createdAt: Long,
+    /**
+     * Eintrag, zu dem das Bild gehört, sonst null. Solange der Eintrag noch geschrieben wird, steht hier
+     * [draftOwner]. Gibt es den Eintrag nicht mehr, bleibt das Bild einfach in der Galerie.
+     */
+    val entryId: String? = null
+) {
+    val isDraft get() = entryId?.startsWith(DRAFT) == true
+
+    companion object {
+        private const val DRAFT = "draft:"
+
+        fun draftOwner(entryId: String?) = DRAFT + (entryId ?: "new")
+    }
+}
+
+enum class SpecialKind { TOGETHER, BIRTHDAY, OTHER }
+
+@Entity(tableName = "special_days")
+data class SpecialDay(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val kind: SpecialKind,
+    val title: String,
+    /** Kalendertag ohne Uhrzeit und Zeitzone, wie [java.time.LocalDate.toEpochDay]. */
+    val epochDay: Long,
+    val yearly: Boolean = true,
+    val remind: Boolean = false
 )

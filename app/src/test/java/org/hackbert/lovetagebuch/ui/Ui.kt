@@ -36,7 +36,12 @@ fun View.shows(text: String) = allViews().any { it is TextView && it.isVisible &
 val dialog: Dialog? get() = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
 
 fun waitForDialog(text: String): Dialog {
-    waitFor("Dialog mit „$text“") { dialog?.window?.decorView?.shows(text) == true }
+    try {
+        waitFor("Dialog mit „$text“") { dialog?.window?.decorView?.shows(text) == true }
+    } catch (e: AssertionError) {
+        val shown = dialog?.window?.decorView?.allViews()?.filterIsInstance<TextView>()?.map { it.text }?.toList()
+        throw AssertionError("${e.message}, zu sehen ist: $shown")
+    }
     return dialog!!
 }
 

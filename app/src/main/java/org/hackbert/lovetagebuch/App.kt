@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.ExistingWorkPolicy
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -19,11 +20,17 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.hackbert.lovetagebuch.backup.AutoBackup
+import org.hackbert.lovetagebuch.backup.BackupWorker
+import org.hackbert.lovetagebuch.daily.DayWorker
+import org.hackbert.lovetagebuch.daily.Reminders
+import org.hackbert.lovetagebuch.daily.ThoughtWidget
 import org.hackbert.lovetagebuch.data.AppDatabase
 import org.hackbert.lovetagebuch.data.BackupManager
 import org.hackbert.lovetagebuch.data.DiaryRepository
 import org.hackbert.lovetagebuch.data.PhotoRepository
 import org.hackbert.lovetagebuch.data.Preferences
+import org.hackbert.lovetagebuch.data.SpecialDayRepository
 import org.hackbert.lovetagebuch.data.ThoughtRepository
 import org.hackbert.lovetagebuch.remote.FirebaseRemote
 import org.hackbert.lovetagebuch.remote.Remote
@@ -53,7 +60,10 @@ open class App : Application() {
     val diary by lazy { DiaryRepository(db) }
     val thoughts by lazy { ThoughtRepository(db) }
     val photos by lazy { PhotoRepository(db, File(filesDir, "photos")) }
+    val specialDays by lazy { SpecialDayRepository(db) }
     val backup by lazy { BackupManager(db, photos, preferences) }
+    val reminders by lazy { Reminders(this, specialDays, preferences) }
+    open val autoBackup by lazy { AutoBackup(this, backup, preferences) }
     val sync by lazy { SyncEngine(db, remote) }
     val couples by lazy { CoupleRepository(db, remote, sync) }
 
@@ -76,6 +86,13 @@ open class App : Application() {
             couples.current.map { it != null }.distinctUntilChanged()
                 .collect { SyncWorker.schedule(this@App, connected = it) }
         }
+        scope.launch {
+            // Holt nach, was Android im Energiesparmodus verschoben hat.
+            reminders.check()
+            DayWorker.schedule(this@App, ExistingWorkPolicy.KEEP)
+        }
+        BackupWorker.schedule(this, autoBackup.isOn)
+        scope.launch { thoughts.today.map { it.mine }.distinctUntilChanged().collect { ThoughtWidget.show(this@App, it) } }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             private var job: Job? = null
 

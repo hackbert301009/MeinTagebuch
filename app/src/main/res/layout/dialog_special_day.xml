@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/dayDialogTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:text="@string/day_new"
+        android:textColor="@color/primary_text"
+        android:textSize="20sp"
+        android:textStyle="bold"/>
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/dayKinds"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/kindTogether"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/day_kind_together"
+            android:textColor="@color/primary_text"
+            app:chipBackgroundColor="#FCE4EC"
+            app:chipCornerRadius="12dp"/>
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/kindBirthday"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/day_kind_birthday"
+            android:textColor="@color/primary_text"
+            app:chipBackgroundColor="#FFF3E0"
+            app:chipCornerRadius="12dp"/>
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/kindOther"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/day_kind_other"
+            android:textColor="@color/primary_text"
+            app:chipBackgroundColor="#E3F2FD"
+            app:chipCornerRadius="12dp"/>
+
+    </com.google.android.material.chip.ChipGroup>
+
+    <EditText
+        android:id="@+id/dayTitleInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:hint="@string/day_title_hint"
+        android:importantForAutofill="no"
+        android:inputType="textCapSentences"
+        android:maxLines="1"
+        android:minHeight="48dp"
+        android:textColor="@color/primary_text"
+        android:textSize="16sp"/>
+
+    <Button
+        android:id="@+id/dayDateButton"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:minHeight="48dp"
+        android:text="@string/day_pick_date"
+        android:textColor="@color/primary"
+        app:cornerRadius="16dp"
+        app:strokeColor="@color/accent"/>
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/dayYearly"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:checked="true"
+        android:minHeight="48dp"
+        android:text="@string/day_yearly"
+        android:textColor="@color/primary_text"
+        android:textSize="15sp"/>
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/dayRemind"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/day_remind"
+        android:textColor="@color/primary_text"
+        android:textSize="15sp"/>
+
+</LinearLayout>

@@ -43,9 +43,11 @@ Die Tests zeichnen jeden Bildschirm nach `app/build/screenshots`.
 
 | Ordner | Inhalt |
 |---|---|
-| `data` | Datenbank (Room), Einträge, Gedanken, Fotos, Sicherung |
+| `data` | Datenbank (Room), Einträge, Gedanken, Fotos, besondere Tage, Sicherungsdatei |
+| `backup` | Wöchentliche Sicherung in einen Ordner |
+| `daily` | Erinnerungen, Widget, Benachrichtigungen |
 | `remote` | Zugriff auf Firebase hinter der Schnittstelle `Remote` |
-| `sync` | Abgleich, Einladung und Trennen, Hintergrundarbeit, Benachrichtigung |
+| `sync` | Abgleich, Einladung und Trennen, Hintergrundarbeit |
 | `ui` | Bildschirme |
 
 Wie es weitergeht, steht in [docs/PLAN.md](docs/PLAN.md).

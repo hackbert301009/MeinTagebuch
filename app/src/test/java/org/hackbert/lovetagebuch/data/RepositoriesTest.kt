@@ -107,7 +107,7 @@ class RepositoriesTest {
         }
         for (source in listOf<() -> InputStream?>({ broken }, { null }, { ByteArray(0).inputStream() })) {
             try {
-                photos.add(source)
+                photos.add(open = source)
                 fail("Hätte scheitern müssen")
             } catch (_: IOException) {
             }

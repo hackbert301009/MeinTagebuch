@@ -9,15 +9,21 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ScrollView
 import androidx.appcompat.widget.SearchView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import com.google.android.material.appbar.MaterialToolbar
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.hackbert.lovetagebuch.R
+import org.hackbert.lovetagebuch.daily.ThoughtWidget
 import org.hackbert.lovetagebuch.data.DiaryEntry
+import org.hackbert.lovetagebuch.data.Photo
+import org.hackbert.lovetagebuch.data.SpecialDay
+import org.hackbert.lovetagebuch.data.SpecialKind
 import org.hackbert.lovetagebuch.data.Thought
 import org.hackbert.lovetagebuch.data.startMillis
 import org.hackbert.lovetagebuch.sync.CoupleRepository
@@ -66,7 +72,16 @@ class ScreenshotTest {
         listOf("Am See" to 0xFF80DEEA, "Erster Schnee" to 0xFFB39DDB, "" to 0xFFFFAB91).forEach { (text, color) ->
             app.photos.describe(app.photos.add { picture(color.toInt()).inputStream() }.id, text)
         }
-        app.diary.create("Gerade erst geschrieben", true)
+        listOf(0xFFFFCC80, 0xFFA5D6A7, 0xFF90CAF9).forEach { color ->
+            app.photos.add(Photo.draftOwner(null)) { picture(color.toInt()).inputStream() }
+        }
+        app.diary.create("Gerade erst geschrieben", true, Photo.draftOwner(null))
+        fun day(kind: SpecialKind, title: String, date: LocalDate, remind: Boolean = false, yearly: Boolean = true) =
+            SpecialDay(kind = kind, title = title, epochDay = date.toEpochDay(), remind = remind, yearly = yearly)
+        val today = LocalDate.now()
+        app.specialDays.save(day(SpecialKind.TOGETHER, "", today.minusDays(412), remind = true))
+        app.specialDays.save(day(SpecialKind.BIRTHDAY, "Tom", today.minusYears(28).plusDays(12), remind = true))
+        app.specialDays.save(day(SpecialKind.OTHER, "Erster Urlaub", today.minusDays(90), yearly = false))
         val space = app.couples.currentSpace()!!.id
         val lastYear = LocalDate.now().minusYears(1).startMillis() + 20 * hour
         app.db.diary().save(DiaryEntry(text = "Wir haben uns heute zum ersten Mal „Ich liebe dich“ gesagt. Ich war so aufgeregt!", spaceId = space, createdAt = lastYear))
@@ -122,6 +137,13 @@ class ScreenshotTest {
             }
         }
         shoot<PhotoGalleryActivity>("fotos") { a -> waitFor("Bilder") { a.view<RecyclerView>(R.id.photoRecyclerView).hasImages() } }
+        shoot<SpecialDaysActivity>("besondere-tage") { a -> waitFor("Tage") { a.view<RecyclerView>(R.id.daysRecyclerView).childCount == 3 } }
+        ThoughtWidget.views(app, 3).apply(app, FrameLayout(app)).run {
+            val density = resources.displayMetrics.density
+            measure(View.MeasureSpec.makeMeasureSpec((220 * density).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((140 * density).toInt(), View.MeasureSpec.EXACTLY))
+            layout(0, 0, measuredWidth, measuredHeight)
+            capture("widget")
+        }
         shoot<StatisticsActivity>("statistik")
         shoot<PartnerActivity>("partner")
         shoot<SettingsActivity>("einstellungen")
@@ -141,6 +163,18 @@ class ScreenshotTest {
             it.tap(R.id.addDiaryButton)
             waitForDialog("Mit Tom teilen")
             capture("dialog-eintrag")
+        }
+        shoot<DiaryListActivity>("dialog-hintergrund") { a ->
+            waitFor("geladen") { a.view<RecyclerView>(R.id.diaryRecyclerView).childCount > 0 }
+            EntryDialogFragment.show(a, runBlocking { app.diary.items.first() }.first { it.photos.isNotEmpty() }.entry.id)
+            waitForDialog("Eintrag bearbeiten")
+            waitFor("Bilder") { dialog!!.findViewById<RecyclerView>(R.id.entryPhotoStrip).hasImages() }
+            capture("dialog-eintrag-fotos")
+        }
+        shoot<SpecialDaysActivity>("dialog-hintergrund") {
+            it.tap(R.id.addDayButton)
+            waitForDialog("Besonderen Tag eintragen")
+            capture("dialog-besonderer-tag")
         }
         shoot<DiaryListActivity>("dialog-hintergrund") {
             waitFor("geladen") { it.view<MaterialToolbar>(R.id.toolbar).menu.findItem(R.id.actionCalendar).isVisible }

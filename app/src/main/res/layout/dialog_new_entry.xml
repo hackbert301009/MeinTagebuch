@@ -187,6 +187,38 @@
 
     </com.google.android.material.chip.ChipGroup>
 
+    <!-- Fotos zum Eintrag -->
+    <Button
+        android:id="@+id/entryAddPhoto"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/entry_photo_add"
+        android:textColor="@color/primary"
+        app:cornerRadius="16dp"
+        app:strokeColor="@color/accent"/>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/entryPhotoStrip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+    <!-- Nur sichtbar, wenn der Eintrag geteilt wird und Fotos hat -->
+    <TextView
+        android:id="@+id/entryPhotoInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/entry_photo_private"
+        android:textColor="@color/secondary_text"
+        android:textSize="12sp"
+        android:visibility="gone"/>
+
     <!-- Nur sichtbar, wenn jemand verbunden ist -->
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/shareSwitch"

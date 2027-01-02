@@ -79,7 +79,7 @@ class DiaryListActivity : BaseActivity() {
         val toolbar: MaterialToolbar = findViewById(R.id.toolbar)
         setUpToolbar(toolbar, getString(R.string.diary_toolbar))
 
-        val adapter = DiaryAdapter(::showActions)
+        val adapter = DiaryAdapter(app.photos::file, { showPhoto(it) }, ::showActions)
         val emptyText: TextView = findViewById(R.id.emptyText)
         val list: RecyclerView = findViewById(R.id.diaryRecyclerView)
         list.layoutManager = LinearLayoutManager(this)
@@ -199,9 +199,13 @@ class DiaryListActivity : BaseActivity() {
 
     private fun confirmDelete(item: DiaryItem) {
         val sharedWith = partnerName?.takeIf { !item.isPrivate }
+        val notes = listOfNotNull(
+            sharedWith?.let { getString(R.string.entry_delete_shared, it) },
+            getString(R.string.entry_delete_photos).takeIf { item.photos.isNotEmpty() }
+        )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.entry_delete_question)
-            .apply { if (sharedWith != null) setMessage(getString(R.string.entry_delete_shared, sharedWith)) }
+            .apply { if (notes.isNotEmpty()) setMessage(notes.joinToString(" ")) }
             .setPositiveButton(R.string.action_delete) { _, _ -> delete(item.entry.id) }
             .setNegativeButton(R.string.invite_cancel_button, null)
             .show()

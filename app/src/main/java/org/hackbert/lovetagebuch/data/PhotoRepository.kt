@@ -15,14 +15,18 @@ class PhotoRepository(
     val folder: File,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    val photos: Flow<List<Photo>> = db.photos().observeAll()
+    val photos: Flow<List<Photo>> = db.photos().observeGallery()
 
     fun file(photo: Photo) = File(folder, photo.fileName)
 
     suspend fun get(id: String): Photo? = db.photos().get(id)
 
+    /** Bilder eines Eintrags, auch die gerade erst ausgewählten. */
+    fun ofEntry(entryId: String?): Flow<List<Photo>> =
+        db.photos().observeOwnedBy(listOfNotNull(entryId, Photo.draftOwner(entryId)))
+
     /** Kopiert erst vollständig und trägt das Bild danach ein. So bleibt nie ein halbes Foto zurück. */
-    suspend fun add(open: () -> InputStream?): Photo = withContext(Dispatchers.IO) {
+    suspend fun add(owner: String? = null, open: () -> InputStream?): Photo = withContext(Dispatchers.IO) {
         folder.mkdirs()
         val id = UUID.randomUUID().toString()
         val target = File(folder, "$id.img")
@@ -32,7 +36,7 @@ class PhotoRepository(
                 temp.outputStream().use { input.copyTo(it) }
             }
             if (copied == 0L || !temp.renameTo(target)) throw IOException("Bild nicht gespeichert")
-            val photo = Photo(id = id, fileName = target.name, createdAt = clock())
+            val photo = Photo(id = id, fileName = target.name, createdAt = clock(), entryId = owner)
             try {
                 db.photos().save(photo)
             } catch (e: SQLException) {

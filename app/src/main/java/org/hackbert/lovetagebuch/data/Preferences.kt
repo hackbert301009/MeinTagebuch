@@ -2,6 +2,7 @@ package org.hackbert.lovetagebuch.data
 
 import android.content.Context
 import androidx.core.content.edit
+import java.util.UUID
 
 /** Kleine Einstellungen und angefangene Texte. */
 class Preferences(context: Context) {
@@ -26,6 +27,34 @@ class Preferences(context: Context) {
     var askedForNotifications: Boolean
         get() = devicePrefs.getBoolean("asked_for_notifications", false)
         set(value) = devicePrefs.edit { putBoolean("asked_for_notifications", value) }
+
+    /** Tag der letzten Erinnerung an besondere Tage, damit keine doppelt kommt. */
+    var lastReminderDay: Long
+        get() = devicePrefs.getLong("last_reminder_day", Long.MIN_VALUE)
+        set(value) = devicePrefs.edit { putLong("last_reminder_day", value) }
+
+    // Die Erlaubnis für den Ordner gilt nur auf diesem Handy, deshalb wandert hiervon nichts mit um.
+    var autoBackupFolder: String?
+        get() = devicePrefs.getString("auto_backup_folder", null)
+        set(value) = devicePrefs.edit { putString("auto_backup_folder", value) }
+
+    var autoBackupLast: Long
+        get() = devicePrefs.getLong("auto_backup_last", 0)
+        set(value) = devicePrefs.edit { putLong("auto_backup_last", value) }
+
+    var autoBackupFailed: Boolean
+        get() = devicePrefs.getBoolean("auto_backup_failed", false)
+        set(value) = devicePrefs.edit { putBoolean("auto_backup_failed", value) }
+
+    /** Name der Datei, die gerade geschrieben wird. Sofort auf der Platte, falls die App stirbt. */
+    var autoBackupPartial: String?
+        get() = devicePrefs.getString("auto_backup_partial", null)
+        set(value) = devicePrefs.edit(commit = true) { putString("auto_backup_partial", value) }
+
+    /** Unterscheidet zwei Handys, die in denselben Ordner sichern. */
+    val deviceTag: String
+        get() = devicePrefs.getString("device_tag", null)
+            ?: UUID.randomUUID().toString().take(6).also { devicePrefs.edit { putString("device_tag", it) } }
 
     /** Wird mitgesichert: Ein geschütztes Tagebuch soll es auch auf dem nächsten Handy bleiben. */
     var appLock: Boolean

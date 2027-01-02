@@ -1,6 +1,9 @@
 package org.hackbert.lovetagebuch.ui
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -11,6 +14,7 @@ import android.widget.RatingBar
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
@@ -20,12 +24,18 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.launch
 import org.hackbert.lovetagebuch.R
 import org.hackbert.lovetagebuch.app
+import org.hackbert.lovetagebuch.backup.BackupWorker
+import org.hackbert.lovetagebuch.daily.DayWorker
+import org.hackbert.lovetagebuch.daily.ThoughtWidget
 import org.hackbert.lovetagebuch.data.InvalidBackupException
 import org.hackbert.lovetagebuch.data.SpaceStatus
 import java.io.IOException
+import java.text.DateFormat
 import java.time.LocalDate
+import java.util.Date
 
 class SettingsViewModel(application: Application) : TaskViewModel(application) {
 
@@ -41,12 +51,29 @@ class SettingsViewModel(application: Application) : TaskViewModel(application) {
         }
     }
 
+    fun turnOnAutoBackup(folder: Uri) = run {
+        try {
+            app.autoBackup.turnOn(folder)
+            BackupWorker.schedule(app, on = true)
+            autoBackupNow()
+        } catch (_: SecurityException) {
+            Outcome.Message(R.string.auto_backup_failed)
+        }
+    }
+
+    fun runAutoBackup() = run { autoBackupNow() }
+
+    private suspend fun autoBackupNow() =
+        app.autoBackup.run()?.let { Outcome.Exported(it.entries, it.photos) } ?: Outcome.Message(R.string.auto_backup_failed)
+
     fun import(source: Uri) = run {
         try {
             // Sonst sähen geteilte Einträge, die noch gar nicht geladen sind, wie gelöschte aus.
             if (app.couples.currentSpace()?.status == SpaceStatus.ACTIVE) app.sync.syncOnce()
             val summary = app.backup.import(app.cacheDir) { app.contentResolver.openInputStream(source) }
-            if (summary.entries + summary.photos == 0) Outcome.Message(R.string.backup_nothing)
+            if (summary.days > 0) DayWorker.schedule(app)
+            if (summary.isEmpty) Outcome.Message(R.string.backup_nothing)
+            else if (summary.entries + summary.photos == 0) Outcome.Message(R.string.backup_days_only)
             else Outcome.Imported(summary.entries, summary.photos)
         } catch (_: InvalidBackupException) {
             Outcome.Message(R.string.backup_invalid)
@@ -78,12 +105,20 @@ class SettingsActivity : BaseActivity() {
         if (uri != null) model.import(uri)
     }
 
+    private val backupFolder = registerForActivityResult(OpenDocumentTree()) { uri ->
+        if (uri != null) model.turnOnAutoBackup(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         setUpToolbar(findViewById(R.id.settingsToolbar), getString(R.string.settings_title))
         setUpLanguage()
         setUpLock()
+        setUpWidget()
+        findViewById<View>(R.id.autoBackupCard).setOnClickListener {
+            if (app.autoBackup.isOn) showAutoBackupActions() else explainAutoBackup()
+        }
 
         findViewById<View>(R.id.ratingCard).setOnClickListener { showRatingDialog() }
         findViewById<View>(R.id.exportCard).setOnClickListener {
@@ -100,15 +135,76 @@ class SettingsActivity : BaseActivity() {
 
         model.busy.show { busy ->
             findViewById<View>(R.id.progress).isInvisible = !busy
-            listOf(R.id.exportCard, R.id.importCard, R.id.deleteAccountCard).forEach {
+            listOf(R.id.exportCard, R.id.autoBackupCard, R.id.importCard, R.id.deleteAccountCard).forEach {
                 findViewById<View>(it).isEnabled = !busy
             }
             deleteCard.isVisible = app.remote.uid != null
+            showAutoBackupState()
         }
         model.outcomes.show { outcome ->
             deleteCard.isVisible = app.remote.uid != null
+            showAutoBackupState()
             showOutcome(outcome)
         }
+    }
+
+    private fun showAutoBackupState() {
+        findViewById<TextView>(R.id.autoBackupInfo).text = when {
+            !app.autoBackup.isOn -> getString(R.string.auto_backup_off)
+            app.preferences.autoBackupFailed -> getString(R.string.auto_backup_problem)
+            app.preferences.autoBackupLast == 0L -> getString(R.string.auto_backup_on)
+            else -> getString(
+                R.string.auto_backup_last,
+                DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(app.preferences.autoBackupLast))
+            )
+        }
+    }
+
+    private fun explainAutoBackup() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.auto_backup_title)
+            .setMessage(getString(R.string.auto_backup_explain, getString(R.string.backup_warning)))
+            .setPositiveButton(R.string.auto_backup_choose) { _, _ -> chooseBackupFolder() }
+            .setNegativeButton(R.string.invite_cancel_button, null)
+            .show()
+    }
+
+    private fun chooseBackupFolder() {
+        app.lock.excuse()
+        try {
+            backupFolder.launch(null)
+        } catch (_: ActivityNotFoundException) {
+            toast(getString(R.string.error_no_app))
+        }
+    }
+
+    private fun showAutoBackupActions() {
+        val actions = arrayOf(
+            getString(R.string.auto_backup_now), getString(R.string.auto_backup_change), getString(R.string.auto_backup_stop)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.auto_backup_title)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> model.runAutoBackup()
+                    1 -> chooseBackupFolder()
+                    else -> {
+                        app.autoBackup.turnOff()
+                        BackupWorker.schedule(app, on = false)
+                        showAutoBackupState()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun setUpWidget() {
+        val manager = AppWidgetManager.getInstance(this)
+        val card: View = findViewById(R.id.widgetCard)
+        card.isVisible = manager?.isRequestPinAppWidgetSupported == true
+        card.setOnClickListener { manager.requestPinAppWidget(ComponentName(this, ThoughtWidget::class.java), null, null) }
+        // Nach einem Sprachwechsel baut Android diesen Bildschirm neu auf. Das Widget soll mitziehen.
+        app.scope.launch { ThoughtWidget.refresh(app) }
     }
 
     private fun setUpLock() {

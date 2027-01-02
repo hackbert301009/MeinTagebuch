@@ -13,6 +13,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import org.hackbert.lovetagebuch.app
+import org.hackbert.lovetagebuch.daily.Notifier
 import org.hackbert.lovetagebuch.remote.RemoteError
 import org.hackbert.lovetagebuch.remote.RemoteException
 import java.util.concurrent.TimeUnit
@@ -28,7 +29,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return try {
             val fresh = app.sync.syncOnce()
             if (fresh > 0 && !app.isVisible) {
-                ThoughtNotifier(applicationContext).show(app.couples.currentSpace()?.partnerName.orEmpty(), fresh)
+                Notifier(applicationContext).thoughts(app.couples.currentSpace()?.partnerName.orEmpty(), fresh)
             }
             Result.success()
         } catch (e: RemoteException) {
